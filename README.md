@@ -39,3 +39,4 @@ python -m pytest -q
 FastAPI exposes ingestion and retrieval. PostgreSQL will track document versions and ingestion runs; Qdrant will index chunk vectors. Dense and BM25 retrieval are fused, then optionally reranked. Source metadata travels with every chunk, and citation IDs are checked against the context actually supplied to generation. Later phases add LangGraph, the shared LLM gateway, evaluations, observability, and the React UI.
 
 See [architecture decisions](docs/architecture.md) for the reasons and trade-offs.
+
