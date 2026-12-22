@@ -1,8 +1,9 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
-from hashlib import blake2b
 import re
-from typing import Protocol, Sequence
+from collections.abc import Sequence
+from hashlib import blake2b
+from typing import Protocol
 
 
 class EmbeddingProvider(Protocol):
@@ -57,7 +58,7 @@ class SentenceTransformerEmbeddings:
             raise RuntimeError("install ContextFlow with `pip install -e '.[phase1]'` to use this model") from exc
         self._model_name = model_name
         self._model = SentenceTransformer(model_name)
-        self._dimensions = int(self._model.get_sentence_embedding_dimension())
+        self._dimensions = int(self._model.get_embedding_dimension())
 
     @property
     def model_id(self) -> str:

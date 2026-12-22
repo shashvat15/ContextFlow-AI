@@ -1,6 +1,7 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from typing import ClassVar
 
 from .models import Document
 
@@ -14,7 +15,7 @@ class LoadedDocument:
 class DocumentLoader:
     """Load local plain text and Markdown while assigning content-derived versions."""
 
-    SUPPORTED_SUFFIXES = {".md": "text/markdown", ".txt": "text/plain"}
+    SUPPORTED_SUFFIXES: ClassVar[dict[str, str]] = {".md": "text/markdown", ".txt": "text/plain"}
 
     def load(
         self, path: str | Path, *, document_id: str | None = None, tenant_id: str = "public"

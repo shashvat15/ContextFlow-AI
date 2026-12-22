@@ -39,10 +39,12 @@ python -m evals.run_retrieval --backend qdrant --embedding-backend hashing
 A measured local run returned:
 
 | Backend | Embedder | Reranker | Cases | Recall@1 | Recall@3 | MRR |
-|---|---|---:|---:|---:|---:|
+|---|---|---|---:|---:|---:|---:|
 | Qdrant embedded | Hashing (wiring baseline) | Fusion | 30 | 0.833 | 1.000 | 0.917 |
+| Qdrant embedded | all-MiniLM-L6-v2 | Fusion | 30 | 1.000 | 1.000 | 1.000 |
+| Qdrant embedded | all-MiniLM-L6-v2 | ms-marco-MiniLM-L6-v2 | 30 | 0.967 | 0.967 | 0.967 |
 
-These results describe only this small, straightforward dataset. They are not a general quality claim. For a semantic embedding plus cross-encoder run, install `pip install -e ".[qdrant,embeddings,dev]"`, then run `python -m evals.run_retrieval --backend qdrant --embedding-backend sentence-transformer --reranker cross-encoder`. This downloads both model weights.
+These results describe only this small, straightforward dataset. They are not a general quality claim. On this set, the cross-encoder dropped case `k04` (secure key storage) from top 1 to outside top 5, so fusion remains the default. This is why the reranker stays configurable and is measured before adoption. For a semantic embedding plus cross-encoder run, install `pip install -e ".[qdrant,embeddings,dev]"`, then run `python -m evals.run_retrieval --backend qdrant --embedding-backend sentence-transformer --reranker cross-encoder`. This downloads both model weights.
 
 ## Tests
 

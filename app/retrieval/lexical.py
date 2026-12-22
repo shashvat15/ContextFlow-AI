@@ -1,11 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
-from collections import Counter
 import math
 import re
-from typing import Sequence
+from collections import Counter
+from collections.abc import Sequence
 
 from app.ingestion.models import Chunk
+
 from .vector_index import SearchHit
 
 _TOKEN = re.compile(r"\w+", re.UNICODE)

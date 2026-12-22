@@ -1,7 +1,7 @@
-﻿from dataclasses import dataclass
+import re
+from dataclasses import dataclass
 from hashlib import sha256
 from uuid import UUID
-import re
 
 from .models import Chunk, Document
 
@@ -87,5 +87,3 @@ class Chunker:
                 break
             pos = max(pos + 1, min(stop, pos + step))
         return spans
-
-

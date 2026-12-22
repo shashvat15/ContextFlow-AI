@@ -1,11 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import re
-from typing import Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 from app.ingestion.models import Chunk
+
 from .reranking import RankedChunk
 
 _CITATION = re.compile(r"\[cite:([^\]]+)\]")
@@ -72,4 +73,3 @@ def validate_citations(answer: str, context: ContextBundle) -> CitationValidatio
     verified = tuple(citation for citation in cited if citation in allowed)
     unknown = tuple(citation for citation in cited if citation not in allowed)
     return CitationValidation(cited, verified, unknown)
-
