@@ -1,5 +1,6 @@
 ﻿from dataclasses import dataclass
 from hashlib import sha256
+from uuid import UUID
 import re
 
 from .models import Chunk, Document
@@ -64,9 +65,9 @@ class Chunker:
         chunks: list[Chunk] = []
         for ordinal, (chunk_start, chunk_end, chunk_section) in enumerate(spans):
             chunk_text = text[chunk_start:chunk_end]
-            digest = sha256(f"{document.document_id}:{document.version}:{ordinal}:{chunk_text}".encode()).hexdigest()[:24]
-            chunks.append(Chunk(digest, document.document_id, document.version, ordinal,
-                                chunk_text, chunk_start, chunk_end, chunk_section, document.source_name))
+            digest = sha256(f"{document.tenant_id}:{document.document_id}:{document.version}:{ordinal}:{chunk_text}".encode()).hexdigest()[:32]
+            chunks.append(Chunk(str(UUID(hex=digest)), document.document_id, document.version, ordinal,
+                                chunk_text, chunk_start, chunk_end, chunk_section, document.source_name, document.tenant_id))
         return chunks
 
     def _split_span(self, text: str, start: int, end: int, section: str | None) -> list[tuple[int, int, str | None]]:
@@ -86,3 +87,5 @@ class Chunker:
                 break
             pos = max(pos + 1, min(stop, pos + step))
         return spans
+
+

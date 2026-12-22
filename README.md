@@ -4,7 +4,7 @@ ContextFlow is a learning-oriented knowledge assistant built around traceable re
 
 ## Current progress
 
-Phase 1 starts with document ingestion and deterministic chunking. The previous standalone gateway starter is preserved in `prototypes/phase3_gateway/` for the later gateway phase; it is not wired into ContextFlow yet.
+Phase 1 has deterministic Markdown/text ingestion, provenance-preserving chunks, an embedding interface, and a tenant-filtered vector-index contract. The in-memory cosine index supports tests; Qdrant is the persistent adapter. A small deterministic hashing embedder is included only for wiring checks, not as a semantic model. The previous standalone gateway starter is preserved in `prototypes/phase3_gateway/` for the later gateway phase.
 
 ## Quick start
 
@@ -14,6 +14,8 @@ py -m venv .venv
 pip install -e ".[dev]"
 pytest
 ```
+
+To use the local Sentence Transformer and Qdrant adapter, install `pip install -e ".[phase1,dev]"`. The first model use downloads model weights. Qdrant can run locally or remotely; the adapter accepts a configured client rather than embedding deployment assumptions in retrieval code.
 
 ## Architecture direction
 

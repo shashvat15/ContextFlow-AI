@@ -9,6 +9,7 @@ class Document:
     source_name: str
     content: str
     content_type: str
+    tenant_id: str = "public"
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,3 +23,4 @@ class Chunk:
     end_char: int
     section: str | None
     source_name: str
+    tenant_id: str = "public"

@@ -16,7 +16,9 @@ class DocumentLoader:
 
     SUPPORTED_SUFFIXES = {".md": "text/markdown", ".txt": "text/plain"}
 
-    def load(self, path: str | Path, *, document_id: str | None = None) -> LoadedDocument:
+    def load(
+        self, path: str | Path, *, document_id: str | None = None, tenant_id: str = "public"
+    ) -> LoadedDocument:
         source = Path(path)
         content_type = self.SUPPORTED_SUFFIXES.get(source.suffix.lower())
         if content_type is None:
@@ -29,6 +31,6 @@ class DocumentLoader:
         title = next((line.lstrip("# ").strip() for line in content.splitlines() if line.strip()), source.stem)
         stable_id = document_id or sha256(str(source.resolve()).encode("utf-8")).hexdigest()[:24]
         return LoadedDocument(
-            document=Document(stable_id, version, title, source.name, content, content_type),
+            document=Document(stable_id, version, title, source.name, content, content_type, tenant_id),
             path=source.resolve(),
         )
