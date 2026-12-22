@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -9,6 +10,12 @@ from app.core import create_knowledge_service
 from app.gateway import GatewayClient, GatewayUnavailable, create_gateway_client
 from app.generation import GroundedAnswerService, UngroundedAnswer
 from app.retrieval import KnowledgeService
+
+try:
+    from app.agents.supervisor import ConversationOwnershipError
+except ImportError:
+    class ConversationOwnershipError(PermissionError):
+        pass
 
 
 class IngestRequest(BaseModel):
@@ -25,6 +32,18 @@ class RetrieveRequest(BaseModel):
     context_tokens: int = Field(default=1800, ge=1, le=20_000)
 
 
+class AgentChatRequest(BaseModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    thread_id: str = Field(min_length=1, max_length=128)
+    question: str = Field(min_length=1, max_length=10_000)
+
+
+class AgentApprovalRequest(BaseModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    thread_id: str = Field(min_length=1, max_length=128)
+    approved: bool
+
+
 class AskRequest(BaseModel):
     tenant_id: str = Field(min_length=1, max_length=128)
     question: str = Field(min_length=1, max_length=10_000)
@@ -35,8 +54,16 @@ class AskRequest(BaseModel):
 def create_app(
     knowledge: KnowledgeService | None = None,
     gateway: GatewayClient | None = None,
+    agent_runtime: object | None = None,
 ) -> FastAPI:
-    application = FastAPI(title="ContextFlow AI", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        yield
+        runtime = getattr(application.state, "agent_runtime", None)
+        if runtime is not None and hasattr(runtime, "close"):
+            runtime.close()
+
+    application = FastAPI(title="ContextFlow AI", version="0.1.0", lifespan=lifespan)
     application.state.knowledge = knowledge if knowledge is not None else create_knowledge_service()
     application.state.gateway = gateway if gateway is not None else create_gateway_client()
     application.state.answers = GroundedAnswerService(
@@ -44,6 +71,17 @@ def create_app(
         application.state.gateway,
         model=os.getenv("GATEWAY_MODEL", "default"),
     )
+    if agent_runtime is not None:
+        application.state.agent_runtime = agent_runtime
+    else:
+        try:
+            from app.agents.runtime import PersistentAgentRuntime
+
+            application.state.agent_runtime = PersistentAgentRuntime.with_sqlite(
+                application.state.answers, os.getenv("AGENT_CHECKPOINT_DB", ".data/agent_checkpoints.sqlite3")
+            )
+        except (ImportError, RuntimeError):
+            application.state.agent_runtime = None
     backend_name = type(application.state.knowledge.vector_index).__name__
 
     @application.get("/health")
@@ -131,6 +169,62 @@ def create_app(
                 "latency_ms": answer.latency_ms,
             },
             "abstained": answer.abstained,
+        }
+
+    @application.post("/agent/chat")
+    def agent_chat(request: AgentChatRequest) -> dict:
+        runtime = application.state.agent_runtime
+        if runtime is None:
+            raise HTTPException(
+                status_code=503,
+                detail="install the agents extra to enable persistent agent conversations",
+            )
+        try:
+            state = runtime.invoke(
+                question=request.question,
+                team_id=request.tenant_id,
+                thread_id=request.thread_id,
+            )
+        except ConversationOwnershipError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "thread_id": request.thread_id,
+            "route": state.get("route"),
+            "answer": state.get("answer"),
+            "sources": state.get("sources", []),
+            "tool_result": state.get("tool_result"),
+            "requires_approval": state.get("requires_approval", False),
+            "approval_action": state.get("approval_action"),
+            "pending_approval": [item.value for item in state.get("__interrupt__", ())],
+            "history": state.get("history", []),
+        }
+
+    @application.post("/agent/approval")
+    def agent_approval(request: AgentApprovalRequest) -> dict:
+        runtime = application.state.agent_runtime
+        if runtime is None:
+            raise HTTPException(
+                status_code=503,
+                detail="install the agents extra to enable persistent agent conversations",
+            )
+        try:
+            state = runtime.approve(
+                approved=request.approved,
+                team_id=request.tenant_id,
+                thread_id=request.thread_id,
+            )
+        except ConversationOwnershipError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {
+            "thread_id": request.thread_id,
+            "approval_status": state.get("approval_status"),
+            "answer": state.get("answer"),
+            "requires_approval": state.get("requires_approval", False),
+            "history": state.get("history", []),
         }
 
     return application
