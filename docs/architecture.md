@@ -1,4 +1,4 @@
-﻿# Architecture and decisions
+# Architecture and decisions
 
 ## Start as a modular monolith
 
@@ -22,4 +22,4 @@ Tenant ID is part of document and chunk identity and is applied in vector retrie
 
 ## Deferred decisions
 
-LangGraph, Redis, provider routing, frontend, and full tracing are intentionally postponed until retrieval has a working baseline. The current API returns retrieval context and citations; answer generation will use the gateway planned for Phase 3 rather than bypassing it.
+LangGraph, Redis, provider routing, frontend, and full tracing are intentionally postponed until retrieval has a working baseline. The `/ask` API sends prompts through a gateway client interface, and only returns citations that resolve to selected context chunks. A deterministic extractive gateway is available for local demos; production calls target an OpenAI-compatible gateway URL. The provider routing, shared limits, fallback, and budgets remain Phase 3 work.

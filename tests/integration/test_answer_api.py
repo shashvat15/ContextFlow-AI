@@ -1,0 +1,83 @@
+from fastapi.testclient import TestClient
+
+from app.gateway import GatewayResponse
+from app.main import create_app
+from app.retrieval import HashingEmbeddings, InMemoryVectorIndex, KnowledgeService
+
+
+class CitingGateway:
+    def __init__(self, cite_first: bool = True):
+        self.called = 0
+        self.cite_first = cite_first
+
+    def complete(self, *, team_id, model, messages, max_tokens):
+        self.called += 1
+        user_text = messages[1]["content"]
+        chunk_id = user_text.split("[cite:", 1)[1].split("]", 1)[0] if self.cite_first else "00000000-0000-0000-0000-000000000099"
+        return GatewayResponse(
+            f"A token bucket refills steadily. [cite:{chunk_id}]",
+            "test-gateway", model, 12, 9, 0.0001, 14.0,
+        )
+
+
+def test_ask_endpoint_returns_only_verified_sources() -> None:
+    knowledge = KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex())
+    gateway = CitingGateway()
+    client = TestClient(create_app(knowledge, gateway))
+    client.post("/documents", json={
+        "document_id": "limits", "tenant_id": "team-a", "source_name": "limits.md",
+        "content": "A token bucket refills steadily and permits bursts.",
+    })
+    response = client.post("/ask", json={
+        "tenant_id": "team-a", "question": "How does the token bucket refill?",
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["provider"] == "test-gateway"
+    assert payload["usage"]["input_tokens"] == 12
+    assert len(payload["sources"]) == 1
+    assert payload["sources"][0]["document_id"] == "limits"
+    assert f"[cite:{payload['sources'][0]['chunk_id']}]" in payload["answer"]
+
+
+def test_ask_rejects_a_gateway_citation_not_in_retrieved_context() -> None:
+    knowledge = KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex())
+    gateway = CitingGateway(cite_first=False)
+    client = TestClient(create_app(knowledge, gateway))
+    client.post("/documents", json={
+        "document_id": "limits", "tenant_id": "team-a", "source_name": "limits.md",
+        "content": "A token bucket refills steadily.",
+    })
+    response = client.post("/ask", json={
+        "tenant_id": "team-a", "question": "How does the token bucket refill?",
+    })
+    assert response.status_code == 502
+    assert gateway.called == 1
+
+
+def test_ask_abstains_without_sources_and_skips_gateway() -> None:
+    knowledge = KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex())
+    gateway = CitingGateway()
+    client = TestClient(create_app(knowledge, gateway))
+    response = client.post("/ask", json={
+        "tenant_id": "team-a", "question": "How does a bucket refill?",
+    })
+    assert response.status_code == 200
+    assert response.json()["abstained"] is True
+    assert response.json()["sources"] == []
+    assert gateway.called == 0
+from app.gateway import DemoGatewayClient
+
+
+def test_local_demo_gateway_returns_an_extract_with_a_verified_citation() -> None:
+    knowledge = KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex())
+    client = TestClient(create_app(knowledge, DemoGatewayClient()))
+    client.post("/documents", json={
+        "document_id": "guide", "tenant_id": "team", "source_name": "guide.md",
+        "content": "A token bucket refills steadily and supports bursts.",
+    })
+    response = client.post("/ask", json={"tenant_id": "team", "question": "How does a token bucket refill?"})
+    assert response.status_code == 200
+    assert response.json()["provider"] == "demo-extractive"
+    assert "A token bucket refills steadily" in response.json()["answer"]
+    assert len(response.json()["sources"]) == 1

@@ -1,9 +1,13 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
+import os
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core import create_knowledge_service
+from app.gateway import GatewayClient, GatewayUnavailable, create_gateway_client
+from app.generation import GroundedAnswerService, UngroundedAnswer
 from app.retrieval import KnowledgeService
 
 
@@ -21,9 +25,25 @@ class RetrieveRequest(BaseModel):
     context_tokens: int = Field(default=1800, ge=1, le=20_000)
 
 
-def create_app(knowledge: KnowledgeService | None = None) -> FastAPI:
+class AskRequest(BaseModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    question: str = Field(min_length=1, max_length=10_000)
+    limit: int = Field(default=5, ge=1, le=20)
+    context_tokens: int = Field(default=1800, ge=1, le=20_000)
+
+
+def create_app(
+    knowledge: KnowledgeService | None = None,
+    gateway: GatewayClient | None = None,
+) -> FastAPI:
     application = FastAPI(title="ContextFlow AI", version="0.1.0")
     application.state.knowledge = knowledge if knowledge is not None else create_knowledge_service()
+    application.state.gateway = gateway if gateway is not None else create_gateway_client()
+    application.state.answers = GroundedAnswerService(
+        application.state.knowledge,
+        application.state.gateway,
+        model=os.getenv("GATEWAY_MODEL", "default"),
+    )
     backend_name = type(application.state.knowledge.vector_index).__name__
 
     @application.get("/health")
@@ -74,8 +94,46 @@ def create_app(knowledge: KnowledgeService | None = None) -> FastAPI:
             "estimated_context_tokens": estimated_tokens,
         }
 
+    @application.post("/ask")
+    def ask(request: AskRequest) -> dict:
+        try:
+            answer = application.state.answers.answer(
+                question=request.question,
+                team_id=request.tenant_id,
+                limit=request.limit,
+                context_tokens=request.context_tokens,
+            )
+        except (GatewayUnavailable, UngroundedAnswer) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "answer": answer.answer,
+            "sources": [
+                {
+                    "chunk_id": source.chunk_id,
+                    "document_id": source.document_id,
+                    "document_version": source.document_version,
+                    "source_name": source.source_name,
+                    "section": source.section,
+                    "start_char": source.start_char,
+                    "end_char": source.end_char,
+                    "text": source.text,
+                }
+                for source in answer.sources
+            ],
+            "provider": answer.provider,
+            "model": answer.model,
+            "usage": {
+                "input_tokens": answer.input_tokens,
+                "output_tokens": answer.output_tokens,
+                "cost_usd": answer.cost_usd,
+                "latency_ms": answer.latency_ms,
+            },
+            "abstained": answer.abstained,
+        }
+
     return application
 
 
 app = create_app()
-
