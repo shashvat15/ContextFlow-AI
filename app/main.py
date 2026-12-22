@@ -3,7 +3,8 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from app.retrieval import HashingEmbeddings, InMemoryVectorIndex, KnowledgeService
+from app.core import create_knowledge_service
+from app.retrieval import KnowledgeService
 
 
 class IngestRequest(BaseModel):
@@ -22,7 +23,7 @@ class RetrieveRequest(BaseModel):
 
 def create_app(knowledge: KnowledgeService | None = None) -> FastAPI:
     application = FastAPI(title="ContextFlow AI", version="0.1.0")
-    application.state.knowledge = knowledge or KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex())
+    application.state.knowledge = knowledge if knowledge is not None else create_knowledge_service()
     backend_name = type(application.state.knowledge.vector_index).__name__
 
     @application.get("/health")
@@ -77,5 +78,4 @@ def create_app(knowledge: KnowledgeService | None = None) -> FastAPI:
 
 
 app = create_app()
-
 

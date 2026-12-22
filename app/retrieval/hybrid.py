@@ -1,11 +1,11 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Sequence
 
 from app.ingestion.models import Chunk
 from .lexical import BM25Retriever
-from .vector_index import SearchHit, VectorIndex
+from .vector_index import VectorIndex
 
 
 @dataclass(frozen=True, slots=True)

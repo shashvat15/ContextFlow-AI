@@ -1,5 +1,5 @@
-﻿from app.ingestion import Chunk
-from app.retrieval import BM25Retriever, HashingEmbeddings, HybridRetriever, InMemoryVectorIndex, SearchHit
+from app.ingestion import Chunk
+from app.retrieval import BM25Retriever, HybridRetriever, SearchHit
 
 
 def test_bm25_finds_exact_terms_and_filters_tenants() -> None:

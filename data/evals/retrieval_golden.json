@@ -1,0 +1,43 @@
+﻿{
+  "tenant_id": "eval-public",
+  "documents": [
+    {"document_id":"account-access","source_name":"account-access.md","content":"# Account access\n\nUse the account recovery page to reset a forgotten password. A recovery link is sent to the verified email address. Recovery links expire after thirty minutes. If the email is missing, check the spam folder and confirm the account email. Support can verify ownership when recovery fails."},
+    {"document_id":"billing-refunds","source_name":"billing-refunds.md","content":"# Billing and refunds\n\nRequest a refund from Billing, then choose the eligible invoice. Refunds for duplicate charges are reviewed within five business days. A completed refund returns to the original payment method. Subscription cancellation stops the next renewal but does not automatically refund a previous payment. Download invoices from Billing history."},
+    {"document_id":"api-keys","source_name":"api-keys.md","content":"# API keys\n\nCreate an API key in Developer settings and copy it once because the full value is not shown again. Revoke a key immediately if it may have leaked. Store keys in a secret manager or environment variable, never in source control. Each key can be assigned a restricted project scope. Rotate production keys regularly."},
+    {"document_id":"rate-limits","source_name":"rate-limits.md","content":"# Rate limits\n\nRequests are limited per team with a token bucket. The bucket allows a short burst and refills at a steady rate. When the limit is reached, the API returns HTTP 429 and a Retry-After value. Reduce concurrency or wait for tokens to refill. Separate teams have independent buckets."},
+    {"document_id":"webhooks","source_name":"webhooks.md","content":"# Webhooks\n\nWebhook deliveries are signed with HMAC. Verify the signature against the raw request body before processing an event. Failed deliveries are retried with exponential backoff for up to twenty four hours. Return a 2xx response quickly and process lengthy work asynchronously. Rotate webhook signing secrets from project settings."},
+    {"document_id":"data-privacy","source_name":"data-privacy.md","content":"# Data privacy\n\nDelete a workspace from Organization settings. Workspace deletion schedules stored documents for permanent removal after a thirty day recovery period. Export your data from Privacy settings before deletion. Only workspace administrators can request deletion. Audit logs record the request and completion time."}
+  ],
+  "cases": [
+    {"id":"a01","query":"How do I reset a forgotten password?","expected_document":"account-access"},
+    {"id":"a02","query":"Where is the account recovery page?","expected_document":"account-access"},
+    {"id":"a03","query":"When does the emailed recovery link expire?","expected_document":"account-access"},
+    {"id":"a04","query":"What if the password reset message never arrives?","expected_document":"account-access"},
+    {"id":"a05","query":"Who can verify account ownership if recovery fails?","expected_document":"account-access"},
+    {"id":"b01","query":"How can I request money back for an invoice?","expected_document":"billing-refunds"},
+    {"id":"b02","query":"How long are duplicate charge refunds reviewed?","expected_document":"billing-refunds"},
+    {"id":"b03","query":"Where does an approved refund go?","expected_document":"billing-refunds"},
+    {"id":"b04","query":"Does cancelling a subscription refund an older payment?","expected_document":"billing-refunds"},
+    {"id":"b05","query":"How can I download a past invoice?","expected_document":"billing-refunds"},
+    {"id":"k01","query":"Where do I create a developer API key?","expected_document":"api-keys"},
+    {"id":"k02","query":"Can I see the full key value again later?","expected_document":"api-keys"},
+    {"id":"k03","query":"What should I do if a secret key leaked?","expected_document":"api-keys"},
+    {"id":"k04","query":"Where should I keep credentials safely?","expected_document":"api-keys"},
+    {"id":"k05","query":"How do I limit a key to one project?","expected_document":"api-keys"},
+    {"id":"r01","query":"What rate limiting algorithm controls requests?","expected_document":"rate-limits"},
+    {"id":"r02","query":"Can a token bucket allow short traffic bursts?","expected_document":"rate-limits"},
+    {"id":"r03","query":"Which status is returned when request limits are exceeded?","expected_document":"rate-limits"},
+    {"id":"r04","query":"How should clients respond to HTTP 429?","expected_document":"rate-limits"},
+    {"id":"r05","query":"Do teams share their request capacity?","expected_document":"rate-limits"},
+    {"id":"w01","query":"How do I authenticate a webhook event?","expected_document":"webhooks"},
+    {"id":"w02","query":"Which signature algorithm protects webhook requests?","expected_document":"webhooks"},
+    {"id":"w03","query":"How long will failed webhook delivery be retried?","expected_document":"webhooks"},
+    {"id":"w04","query":"Should a webhook handler process slow work before responding?","expected_document":"webhooks"},
+    {"id":"w05","query":"Where can webhook signing secrets be rotated?","expected_document":"webhooks"},
+    {"id":"p01","query":"How can an administrator remove a workspace?","expected_document":"data-privacy"},
+    {"id":"p02","query":"How long until deleted workspace data is permanently removed?","expected_document":"data-privacy"},
+    {"id":"p03","query":"Can I export my information before deleting the account?","expected_document":"data-privacy"},
+    {"id":"p04","query":"Who is allowed to request workspace deletion?","expected_document":"data-privacy"},
+    {"id":"p05","query":"Does the audit log record when deletion completes?","expected_document":"data-privacy"}
+  ]
+}

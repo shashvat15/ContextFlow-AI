@@ -1,32 +1,48 @@
-﻿# ContextFlow AI
+# ContextFlow AI
 
-ContextFlow is a learning-oriented knowledge assistant built around traceable retrieval. Its central design goal is that every answer citation can be followed back to a specific source document version and character range. Retrieval changes will be compared with a versioned golden set so quality claims come from reproducible runs.
+ContextFlow is a learning-oriented knowledge assistant built around traceable retrieval. Its central design goal is that every answer citation can be followed back to a specific source document version and character range. Retrieval changes are compared with a versioned golden set so quality claims come from reproducible runs.
 
 ## Current progress
 
-Phase 1 now has deterministic Markdown/text ingestion, provenance-preserving chunks, embedding interfaces, tenant-filtered Qdrant and in-memory vector indexes, tenant-aware BM25, reciprocal-rank fusion, optional cross-encoder reranking, budgeted context assembly, citation ID validation, and an API for ingestion and retrieval. The default API backend uses an in-memory index and deterministic hashing vectors for wiring checks only; those vectors are not semantic embeddings. The previous standalone gateway starter is preserved in `prototypes/phase3_gateway/` for the later gateway phase.
+Phase 1 includes deterministic Markdown/text ingestion, provenance-preserving chunks, embedding interfaces, tenant-filtered Qdrant and in-memory vector indexes, tenant-aware BM25, reciprocal-rank fusion, optional cross-encoder reranking, budgeted context assembly, citation ID validation, and ingestion/retrieval APIs. Qdrant embedded storage is verified across client restarts. Hashing vectors are included for deterministic wiring checks; they are not semantic embeddings. The gateway starter remains in `prototypes/phase3_gateway/` for Phase 3.
 
-## Quick start
+## Run with persistent local Qdrant
+
+Requires Python 3.11+.
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
+pip install -e ".[qdrant,dev]"
+Copy-Item .env.qdrant.example .env
 python -m uvicorn app.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs`. To use a local Sentence Transformer and Qdrant adapter, install `pip install -e ".[phase1,dev]"`; the first model use downloads model weights. The Qdrant adapter accepts a configured client so local and remote deployments can use the same retrieval contract.
+This uses Qdrant's embedded local storage under `.data/qdrant`; it needs no Docker service and persists across restarts. The sample uses deterministic hashing vectors for quick setup. To use semantic local embeddings, install `pip install -e ".[qdrant,embeddings,dev]"` and change `EMBEDDING_BACKEND=sentence-transformer`; the first model use downloads model weights. For a Qdrant server instead, set `QDRANT_URL=http://127.0.0.1:6333` and start `docker compose up -d qdrant`. The compose image is pinned to Qdrant v1.21.0.
 
-Example API calls:
+Open `http://127.0.0.1:8000/docs`. `POST /documents` accepts document ID, tenant ID, source name, and content. `POST /retrieve` returns ranked chunks and provenance. Reingesting writes the new version before removing older vectors. On startup, BM25 rebuilds its lexical snapshot from Qdrant payloads. That full scan is suitable for this small project corpus; a large deployment should persist the lexical index or use a sparse retrieval service. Embedded Qdrant is for a single local process; use the Qdrant server for multiple API workers.
+
+## Retrieval evaluation
+
+The versioned golden set has 30 questions across six short documents. Run the in-memory wiring baseline with:
 
 ```powershell
-$doc = @{ document_id = 'limits-v1'; tenant_id = 'team-a'; source_name = 'limits.md'; content = '# Limits`n`nA token bucket refills steadily and permits short bursts.' } | ConvertTo-Json
-Invoke-RestMethod -Method Post http://127.0.0.1:8000/documents -ContentType 'application/json' -Body $doc
-$query = @{ tenant_id = 'team-a'; query = 'How does a token bucket refill?' } | ConvertTo-Json
-Invoke-RestMethod -Method Post http://127.0.0.1:8000/retrieve -ContentType 'application/json' -Body $query
+python -m evals.run_retrieval --backend memory
 ```
 
-`POST /documents` replaces the indexed version when the same tenant and document ID are ingested again. `POST /retrieve` returns ranked chunks with source offsets and a context block marked as untrusted reference data. Generation is intentionally waiting for the shared gateway interface so model calls are not wired around the gateway phase.
+Run the same set through embedded Qdrant:
+
+```powershell
+python -m evals.run_retrieval --backend qdrant --embedding-backend hashing
+```
+
+A measured local run returned:
+
+| Backend | Embedder | Cases | Recall@1 | Recall@3 | MRR |
+|---|---|---:|---:|---:|---:|
+| Qdrant embedded | Hashing (wiring baseline) | 30 | 0.833 | 1.000 | 0.917 |
+
+These results describe only this small, straightforward dataset. They are not a general quality claim. Run with the Sentence Transformer model using `--embedding-backend sentence-transformer` after installing the embeddings extra and its model weights.
 
 ## Tests
 
@@ -34,9 +50,6 @@ Invoke-RestMethod -Method Post http://127.0.0.1:8000/retrieve -ContentType 'appl
 python -m pytest -q
 ```
 
-## Architecture direction
+The suite includes an embedded Qdrant restart test that verifies persisted vectors, BM25 rebuild, tenant-safe replacement, and retrieval after restart.
 
-FastAPI exposes ingestion and retrieval. PostgreSQL will track document versions and ingestion runs; Qdrant will index chunk vectors. Dense and BM25 retrieval are fused, then optionally reranked. Source metadata travels with every chunk, and citation IDs are checked against the context actually supplied to generation. Later phases add LangGraph, the shared LLM gateway, evaluations, observability, and the React UI.
-
-See [architecture decisions](docs/architecture.md) for the reasons and trade-offs.
-
+See [architecture decisions](docs/architecture.md) for design trade-offs.

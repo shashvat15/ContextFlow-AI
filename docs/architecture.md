@@ -10,16 +10,16 @@ Each chunk carries a stable document ID, content-derived document version, ordin
 
 ## Establish a baseline before adding sophistication
 
-The first retriever will be simple and measurable. Dense search, BM25 fusion, reranking, and context compression will be introduced as distinct steps and compared on the same evaluation cases. A small, versioned retrieval benchmark with per-query regressions is a project differentiator; headline numbers will only be reported from actual runs.
+The first retriever is simple and measurable. Dense search, BM25 fusion, reranking, and context compression are distinct steps and can be compared on the same versioned cases. A small retrieval benchmark with per-query regressions is a project differentiator; headline numbers come from actual runs only.
 
 ## Storage boundaries
 
-PostgreSQL is the source of truth for documents and ingestion status. Qdrant stores vector points and the metadata needed for tenant filtering and citation resolution. During local Phase 1, an in-memory adapter may be used for unit tests; production-style integration uses Qdrant.
+PostgreSQL is planned as the source of truth for documents and ingestion status. Qdrant stores chunk vectors and payloads needed for tenant filtering, citations, and rebuilding the in-memory BM25 snapshot after restart. Embedded Qdrant is convenient for a single local process; the same adapter can connect to a Qdrant server. The current API accepts document text directly; file upload and durable document cataloging are later ingestion work.
 
 ## Security boundaries
 
-Tenant ID is part of document and chunk identity and must be applied as a retrieval filter. Retrieved text is untrusted data, never instructions. Raw prompts and document bodies should not be emitted to logs by default.
+Tenant ID is part of document and chunk identity and is applied in vector retrieval. BM25 statistics are computed for the requested tenant. Retrieved text is untrusted data, never instructions. Raw prompts and document bodies are not emitted to logs by default.
 
 ## Deferred decisions
 
-LangGraph, Redis, provider routing, frontend, and full tracing are intentionally postponed until the retrieval path has a working baseline. This limits coupled moving parts while learning each layer.
+LangGraph, Redis, provider routing, frontend, and full tracing are intentionally postponed until retrieval has a working baseline. The current API returns retrieval context and citations; answer generation will use the gateway planned for Phase 3 rather than bypassing it.

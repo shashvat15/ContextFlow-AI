@@ -1,7 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from hashlib import sha256
-from typing import Sequence
 
 from app.ingestion.chunking import Chunker
 from app.ingestion.models import Chunk, Document
@@ -13,7 +12,7 @@ from app.retrieval.vector_index import VectorIndex
 
 
 class KnowledgeService:
-    """Coordinates document versioning, chunking, indexing, retrieval, and context selection."""
+    """Coordinates document versions, chunking, indexing, retrieval, and context selection."""
 
     def __init__(
         self,
@@ -27,8 +26,9 @@ class KnowledgeService:
         self.vector_index = vector_index
         self.chunker = chunker or Chunker()
         self.reranker = reranker or FusionReranker()
-        self._chunks: list[Chunk] = []
-        self._lexical = BM25Retriever([])
+        # Rebuild the lexical snapshot from persisted vector payloads on service startup.
+        self._chunks: list[Chunk] = vector_index.all_chunks()
+        self._lexical = BM25Retriever(self._chunks)
 
     def ingest_text(
         self, *, content: str, source_name: str, tenant_id: str, document_id: str
@@ -42,10 +42,12 @@ class KnowledgeService:
         chunks = self.chunker.split(document)
         if not chunks:
             raise ValueError("document contains no indexable text")
-        old = [chunk for chunk in self._chunks if chunk.tenant_id == tenant_id and chunk.document_id == document_id]
-        self.vector_index.delete_document(document_id, tenant_id=tenant_id)
-        self._chunks = [chunk for chunk in self._chunks if chunk not in old]
         self.vector_index.upsert(chunks, self.embeddings.embed([chunk.text for chunk in chunks]))
+        self.vector_index.delete_document(document_id, tenant_id=tenant_id, keep_version=version)
+        self._chunks = [
+            chunk for chunk in self._chunks
+            if not (chunk.tenant_id == tenant_id and chunk.document_id == document_id)
+        ]
         self._chunks.extend(chunks)
         self._lexical = BM25Retriever(self._chunks)
         return {"document_id": document_id, "version": version, "chunk_count": len(chunks), "tenant_id": tenant_id}
