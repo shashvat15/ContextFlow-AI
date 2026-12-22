@@ -20,6 +20,8 @@ PostgreSQL is planned as the source of truth for documents and ingestion status.
 
 Tenant ID is part of document and chunk identity and is applied in vector retrieval. BM25 statistics are computed for the requested tenant. Retrieved text is untrusted data, never instructions. Raw prompts and document bodies are not emitted to logs by default.
 
+Agent conversation state and audit events are checkpointed by thread. A thread is bound to its first team, and every operation checks that owner before changing state. Audit events record the selected route, tool outcome, and human approval decision with a timestamp; event metadata excludes the raw request. The SQLite checkpoint database is a local development store, not a tamper-proof compliance ledger. Sensitive actions remain unexecuted because no action adapter is configured.
+
 ## Deferred decisions
 
 LangGraph, Redis, provider routing, frontend, and full tracing are intentionally postponed until retrieval has a working baseline. The `/ask` API sends prompts through a gateway client interface, and only returns citations that resolve to selected context chunks. A deterministic extractive gateway is available for local demos; production calls target an OpenAI-compatible gateway URL. The provider routing, shared limits, fallback, and budgets remain Phase 3 work.

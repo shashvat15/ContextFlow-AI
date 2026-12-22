@@ -5,7 +5,9 @@ import math
 import operator
 import os
 import re
+from datetime import UTC, datetime
 from typing import Annotated, Literal, TypedDict
+from uuid import uuid4
 
 os.environ.setdefault("LANGGRAPH_STRICT_MSGPACK", "true")
 
@@ -29,6 +31,7 @@ class AgentState(TypedDict, total=False):
     approval_action: str
     approval_status: str
     history: Annotated[list[dict[str, str]], list.__add__]
+    audit_events: Annotated[list[dict[str, str]], list.__add__]
 
 
 class ConversationOwnershipError(PermissionError):
@@ -37,6 +40,17 @@ class ConversationOwnershipError(PermissionError):
 
 class CalculatorInputError(ValueError):
     pass
+
+
+def _audit_event(event_type: str, team_id: str, route: str, outcome: str) -> dict[str, str]:
+    return {
+        "event_id": str(uuid4()),
+        "timestamp": datetime.now(UTC).isoformat(),
+        "event_type": event_type,
+        "team_id": team_id,
+        "route": route,
+        "outcome": outcome,
+    }
 
 
 _SENSITIVE_ACTION = re.compile(
@@ -125,6 +139,14 @@ class SupervisorWorkflow:
                 "requires_approval": route == "escalation",
                 "approval_action": state["question"] if route == "escalation" else "",
                 "history": [{"role": "user", "content": state["question"]}],
+                "audit_events": [
+                    _audit_event(
+                        "approval_requested" if route == "escalation" else "route_selected",
+                        team_id,
+                        route,
+                        "pending" if route == "escalation" else "selected",
+                    )
+                ],
             }
 
         def retrieval_agent(state: AgentState) -> dict:
@@ -144,6 +166,9 @@ class SupervisorWorkflow:
                 "answer": result.answer,
                 "sources": sources,
                 "history": [{"role": "assistant", "content": result.answer}],
+                "audit_events": [
+                    _audit_event("retrieval_completed", state["team_id"], "retrieval", "completed")
+                ],
             }
 
         def tool_agent(state: AgentState) -> dict:
@@ -158,6 +183,14 @@ class SupervisorWorkflow:
                 "answer": answer,
                 "sources": [],
                 "history": [{"role": "assistant", "content": answer}],
+                "audit_events": [
+                    _audit_event(
+                        "tool_completed",
+                        state["team_id"],
+                        "tool",
+                        "rejected" if result.startswith("Rejected:") else "completed",
+                    )
+                ],
             }
 
         def escalation_agent(state: AgentState) -> dict:
@@ -180,6 +213,9 @@ class SupervisorWorkflow:
                 "requires_approval": False,
                 "approval_status": status,
                 "history": [{"role": "assistant", "content": answer}],
+                "audit_events": [
+                    _audit_event("approval_decided", state["team_id"], "escalation", status)
+                ],
             }
 
         def route(state: AgentState) -> Route:

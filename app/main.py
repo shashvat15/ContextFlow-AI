@@ -199,6 +199,7 @@ def create_app(
             "approval_action": state.get("approval_action"),
             "pending_approval": [item.value for item in state.get("__interrupt__", ())],
             "history": state.get("history", []),
+            "audit_events": state.get("audit_events", []),
         }
 
     @application.post("/agent/approval")
@@ -225,6 +226,7 @@ def create_app(
             "answer": state.get("answer"),
             "requires_approval": state.get("requires_approval", False),
             "history": state.get("history", []),
+            "audit_events": state.get("audit_events", []),
         }
 
     return application

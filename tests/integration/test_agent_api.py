@@ -27,6 +27,9 @@ def test_agent_chat_api_persists_tool_route_and_resumes_approval(tmp_path) -> No
     assert second.json()["requires_approval"] is True
     assert second.json()["pending_approval"][0]["action"] == "Please delete workspace old-team"
     assert len(second.json()["history"]) == 3
+    assert [event["event_type"] for event in second.json()["audit_events"]] == [
+        "route_selected", "tool_completed", "approval_requested",
+    ]
     approval = client.post("/agent/approval", json={
         "tenant_id": "team-a", "thread_id": "thread-api", "approved": True,
     })
@@ -34,4 +37,6 @@ def test_agent_chat_api_persists_tool_route_and_resumes_approval(tmp_path) -> No
     assert approval.json()["approval_status"] == "approved"
     assert "nothing was performed" in approval.json()["answer"]
     assert len(approval.json()["history"]) == 4
+    assert approval.json()["audit_events"][-1]["event_type"] == "approval_decided"
+    assert approval.json()["audit_events"][-1]["outcome"] == "approved"
     runtime.close()
