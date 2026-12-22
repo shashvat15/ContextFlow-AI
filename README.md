@@ -38,11 +38,11 @@ python -m evals.run_retrieval --backend qdrant --embedding-backend hashing
 
 A measured local run returned:
 
-| Backend | Embedder | Cases | Recall@1 | Recall@3 | MRR |
+| Backend | Embedder | Reranker | Cases | Recall@1 | Recall@3 | MRR |
 |---|---|---:|---:|---:|---:|
-| Qdrant embedded | Hashing (wiring baseline) | 30 | 0.833 | 1.000 | 0.917 |
+| Qdrant embedded | Hashing (wiring baseline) | Fusion | 30 | 0.833 | 1.000 | 0.917 |
 
-These results describe only this small, straightforward dataset. They are not a general quality claim. Run with the Sentence Transformer model using `--embedding-backend sentence-transformer` after installing the embeddings extra and its model weights.
+These results describe only this small, straightforward dataset. They are not a general quality claim. For a semantic embedding plus cross-encoder run, install `pip install -e ".[qdrant,embeddings,dev]"`, then run `python -m evals.run_retrieval --backend qdrant --embedding-backend sentence-transformer --reranker cross-encoder`. This downloads both model weights.
 
 ## Tests
 

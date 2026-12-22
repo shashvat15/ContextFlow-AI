@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 import json
@@ -14,10 +14,15 @@ def evaluate(
     dataset_path: Path = _DEFAULT_DATA,
     backend: str = "memory",
     embedding_backend: str = "hashing",
+    reranker: str = "fusion",
 ) -> tuple[dict, list[dict]]:
     dataset = json.loads(dataset_path.read_text(encoding="utf-8-sig"))
     knowledge = create_knowledge_service(
-        Settings(backend=backend, embedding_backend=embedding_backend)
+        Settings(
+            backend=backend,
+            embedding_backend=embedding_backend,
+            reranker_backend=reranker,
+        )
     )
     try:
         tenant_id = dataset["tenant_id"]
@@ -41,6 +46,7 @@ def evaluate(
         summary = {
             "backend": backend,
             "embedding_backend": embedding_backend,
+            "reranker": reranker,
             "cases": count,
             "recall_at_1": sum(row["rank"] == 1 for row in rows) / count,
             "recall_at_3": sum(row["rank"] is not None and row["rank"] <= 3 for row in rows) / count,
@@ -54,15 +60,16 @@ def evaluate(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run ContextFlow's small retrieval regression set")
+    parser = argparse.ArgumentParser(description="Run ContextFlow's retrieval regression set")
     parser.add_argument("--backend", choices=("memory", "qdrant"), default="memory")
     parser.add_argument("--embedding-backend", choices=("hashing", "sentence-transformer"), default="hashing")
+    parser.add_argument("--reranker", choices=("fusion", "cross-encoder"), default="fusion")
     parser.add_argument("--dataset", type=Path, default=_DEFAULT_DATA)
     args = parser.parse_args()
-    summary, rows = evaluate(args.dataset, args.backend, args.embedding_backend)
+    summary, rows = evaluate(args.dataset, args.backend, args.embedding_backend, args.reranker)
     print(
         f"backend={summary['backend']} embedding={summary['embedding_backend']} "
-        f"cases={summary['cases']}"
+        f"reranker={summary['reranker']} cases={summary['cases']}"
     )
     print(f"recall@1={summary['recall_at_1']:.3f} recall@3={summary['recall_at_3']:.3f} MRR={summary['mrr']:.3f}")
     print("\ncase  rank  expected document  query")

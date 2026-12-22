@@ -1,10 +1,9 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Protocol, Sequence
 
 from app.ingestion.models import Chunk
-
 from .hybrid import HybridHit
 
 
@@ -23,12 +22,21 @@ class Reranker(Protocol):
 class CrossEncoderReranker:
     """Optional semantic pair scorer; initialize the model once and reuse it."""
 
-    def __init__(self, model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"):
+    def __init__(
+        self,
+        model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        model=None,
+    ):
+        self.model_name = model_name
+        if model is not None:
+            self._model = model
+            return
         try:
             from sentence_transformers import CrossEncoder
         except ImportError as exc:
-            raise RuntimeError("install ContextFlow with `pip install -e '.[phase1]'` to use reranking") from exc
-        self.model_name = model_name
+            raise RuntimeError(
+                'install ContextFlow with `pip install -e ".[embeddings]"` to use reranking'
+            ) from exc
         self._model = CrossEncoder(model_name)
 
     def rerank(self, query: str, hits: Sequence[HybridHit], *, limit: int = 5) -> list[RankedChunk]:
@@ -51,4 +59,3 @@ class FusionReranker:
         if limit < 1:
             raise ValueError("limit must be positive")
         return [RankedChunk(hit.chunk, hit.score, hit.dense_rank, hit.lexical_rank) for hit in hits[:limit]]
-

@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
 import os
 
 from dotenv import load_dotenv
@@ -13,6 +13,8 @@ class Settings:
     embedding_backend: str = "sentence-transformer"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_dimensions: int = 128
+    reranker_backend: str = "fusion"
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -27,11 +29,17 @@ class Settings:
                 "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
             ),
             embedding_dimensions=int(os.getenv("EMBEDDING_DIMENSIONS", "128")),
+            reranker_backend=os.getenv("RERANKER_BACKEND", "fusion").strip().lower(),
+            reranker_model=os.getenv(
+                "RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2"
+            ),
         )
 
 
 def create_knowledge_service(settings: Settings | None = None):
     from app.retrieval import (
+        CrossEncoderReranker,
+        FusionReranker,
         HashingEmbeddings,
         InMemoryVectorIndex,
         KnowledgeService,
@@ -40,14 +48,22 @@ def create_knowledge_service(settings: Settings | None = None):
     )
 
     configured = settings or Settings.from_env()
+    if configured.reranker_backend == "fusion":
+        reranker = FusionReranker()
+    elif configured.reranker_backend == "cross-encoder":
+        reranker = CrossEncoderReranker(configured.reranker_model)
+    else:
+        raise ValueError("RERANKER_BACKEND must be 'fusion' or 'cross-encoder'")
+
     if configured.backend == "memory":
-        return KnowledgeService(HashingEmbeddings(configured.embedding_dimensions), InMemoryVectorIndex())
+        embeddings = HashingEmbeddings(configured.embedding_dimensions)
+        return KnowledgeService(embeddings, InMemoryVectorIndex(), reranker=reranker)
     if configured.backend != "qdrant":
         raise ValueError("CONTEXTFLOW_BACKEND must be 'memory' or 'qdrant'")
     try:
         from qdrant_client import QdrantClient
     except ImportError as exc:
-        raise RuntimeError("Install `pip install -e '.[phase1]'` to enable the Qdrant backend") from exc
+        raise RuntimeError("Install `pip install -e '.[qdrant]'` to enable Qdrant") from exc
     if configured.embedding_backend == "hashing":
         embeddings = HashingEmbeddings(configured.embedding_dimensions)
     elif configured.embedding_backend == "sentence-transformer":
@@ -60,4 +76,4 @@ def create_knowledge_service(settings: Settings | None = None):
         else QdrantClient(path=configured.qdrant_path)
     )
     index = QdrantVectorIndex(client, configured.qdrant_collection, embeddings)
-    return KnowledgeService(embeddings, index)
+    return KnowledgeService(embeddings, index, reranker=reranker)
