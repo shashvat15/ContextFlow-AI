@@ -3,11 +3,12 @@ from .embeddings import EmbeddingProvider, HashingEmbeddings, SentenceTransforme
 from .hybrid import HybridHit, HybridRetriever
 from .lexical import BM25Retriever
 from .reranking import CrossEncoderReranker, FusionReranker, RankedChunk, Reranker
-from .vector_index import InMemoryVectorIndex, SearchHit, VectorIndex
+from .service import KnowledgeService
+from .vector_index import InMemoryVectorIndex, QdrantVectorIndex, SearchHit, VectorIndex
 
 __all__ = [
     "BM25Retriever", "CitationValidation", "ContextBuilder", "ContextBundle", "CrossEncoderReranker",
     "EmbeddingProvider", "FusionReranker", "HashingEmbeddings", "HybridHit", "HybridRetriever",
-    "InMemoryVectorIndex", "RankedChunk", "Reranker", "SearchHit", "SentenceTransformerEmbeddings",
-    "VectorIndex", "validate_citations",
+    "InMemoryVectorIndex", "KnowledgeService", "QdrantVectorIndex", "RankedChunk", "Reranker",
+    "SearchHit", "SentenceTransformerEmbeddings", "VectorIndex", "validate_citations",
 ]

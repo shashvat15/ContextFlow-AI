@@ -17,6 +17,7 @@ class SearchHit:
 class VectorIndex(Protocol):
     def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None: ...
     def search(self, vector: Sequence[float], *, tenant_id: str, limit: int = 5) -> list[SearchHit]: ...
+    def delete_document(self, document_id: str, *, tenant_id: str, keep_version: str | None = None) -> None: ...
 
 
 class InMemoryVectorIndex:
@@ -32,6 +33,13 @@ class InMemoryVectorIndex:
             if not vector:
                 raise ValueError("vectors cannot be empty")
             self._items[chunk.chunk_id] = (chunk, list(vector))
+
+    def delete_document(self, document_id: str, *, tenant_id: str, keep_version: str | None = None) -> None:
+        self._items = {
+            chunk_id: item for chunk_id, item in self._items.items()
+            if not (item[0].document_id == document_id and item[0].tenant_id == tenant_id
+                    and (keep_version is None or item[0].document_version != keep_version))
+        }
 
     def search(self, vector: Sequence[float], *, tenant_id: str, limit: int = 5) -> list[SearchHit]:
         if limit < 1:
@@ -92,6 +100,14 @@ class QdrantVectorIndex:
         if points:
             self.client.upsert(collection_name=self.collection_name, points=points, wait=True)
 
+    def delete_document(self, document_id: str, *, tenant_id: str, keep_version: str | None = None) -> None:
+        models = self._models
+        selector = models.FilterSelector(filter=models.Filter(must=[
+            models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id)),
+            models.FieldCondition(key="tenant_id", match=models.MatchValue(value=tenant_id)),
+        ]))
+        self.client.delete(collection_name=self.collection_name, points_selector=selector, wait=True)
+
     def search(self, vector: Sequence[float], *, tenant_id: str, limit: int = 5) -> list[SearchHit]:
         if len(vector) != self.embeddings.dimensions:
             raise ValueError("query vector dimension does not match configured embedding model")
@@ -125,3 +141,5 @@ class QdrantVectorIndex:
             )
             hits.append(SearchHit(chunk, float(point.score)))
         return hits
+
+
