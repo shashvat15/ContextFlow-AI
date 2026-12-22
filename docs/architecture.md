@@ -22,6 +22,10 @@ Tenant ID is part of document and chunk identity and is applied in vector retrie
 
 Agent conversation state and audit events are checkpointed by thread. A thread is bound to its first team, and every operation checks that owner before changing state. Audit events record the selected route, tool outcome, and human approval decision with a timestamp; event metadata excludes the raw request. The SQLite checkpoint database is a local development store, not a tamper-proof compliance ledger. Sensitive actions remain unexecuted because no action adapter is configured.
 
+## Gateway control plane
+
+The standalone gateway exposes an OpenAI-compatible completion endpoint and accepts a team ID header from callers. Provider adapters implement one completion contract; the first adapter supports OpenAI-compatible endpoints such as OpenAI and Ollama. The orchestrator applies team request buckets, reported-cost budget checks, bounded retries, ordered fallback, and per-provider circuit breakers. Metrics include provider failures, fallback count, token totals, spend, and latency percentiles. The current state is process-local and resets on restart. Shared Redis limits, durable spend accounting, provider-native Anthropic support, and model routing remain subsequent Phase 3 work.
+
 ## Deferred decisions
 
-LangGraph, Redis, provider routing, frontend, and full tracing are intentionally postponed until retrieval has a working baseline. The `/ask` API sends prompts through a gateway client interface, and only returns citations that resolve to selected context chunks. A deterministic extractive gateway is available for local demos; production calls target an OpenAI-compatible gateway URL. The provider routing, shared limits, fallback, and budgets remain Phase 3 work.
+The system remains a modular monolith for now. The `/ask` API sends prompts through the gateway client interface, and only returns citations that resolve to selected context chunks. A deterministic extractive gateway is available for local demos; production calls target the standalone OpenAI-compatible gateway service. Redis, frontend, and full tracing are deferred until the local control plane has been exercised with real providers.

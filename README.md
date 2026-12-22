@@ -4,7 +4,7 @@ ContextFlow is a learning-oriented knowledge assistant built around traceable re
 
 ## Current progress
 
-Phase 1 includes deterministic Markdown/text ingestion, provenance-preserving chunks, embedding interfaces, tenant-filtered Qdrant and in-memory vector indexes, tenant-aware BM25, reciprocal-rank fusion, optional cross-encoder reranking, budgeted context assembly, citation ID validation, and ingestion, retrieval, and grounded answer APIs. Phase 2 adds a deterministic LangGraph supervisor, grounded retrieval route, bounded arithmetic tool, SQLite-backed thread checkpoints, and interrupt/resume human approval for sensitive action requests. Approved requests are recorded, but no sensitive action executor is configured. Qdrant embedded storage is verified across client restarts. Hashing vectors are included for deterministic wiring checks; they are not semantic embeddings. The gateway starter remains in `prototypes/phase3_gateway/` for Phase 3.
+Phase 1 includes deterministic Markdown/text ingestion, provenance-preserving chunks, embedding interfaces, tenant-filtered Qdrant and in-memory vector indexes, tenant-aware BM25, reciprocal-rank fusion, optional cross-encoder reranking, budgeted context assembly, citation ID validation, and ingestion, retrieval, and grounded answer APIs. Phase 2 adds a deterministic LangGraph supervisor, grounded retrieval route, bounded arithmetic tool, SQLite-backed thread checkpoints, and interrupt/resume human approval for sensitive action requests. Approved requests are recorded, but no sensitive action executor is configured. Phase 3 now has its first gateway slice: OpenAI-compatible provider adapters, per-team request buckets and spend caps, retries, fallback, circuit breakers, and provider/accounting metrics. These controls currently live in process memory; Redis and durable cost ledgers remain future work.
 
 ## Run with persistent local Qdrant
 
@@ -55,3 +55,13 @@ python -m pytest -q
 The suite includes embedded Qdrant restart coverage, tenant-safe replacement, retrieval evaluation, and persistent agent thread tests for ownership, calculator safety, approval interrupts, and resume.
 
 See [architecture decisions](docs/architecture.md) for design trade-offs.
+
+## Run the LLM gateway
+
+The gateway is a separate FastAPI process. Configure one or two OpenAI-compatible provider base URLs with `GATEWAY_PRIMARY_URL` and `GATEWAY_SECONDARY_URL`; optional API keys use the matching `*_API_KEY` variables. Ollama can use its OpenAI-compatible endpoint. Set `TEAM_BUDGET_USD`, `TEAM_BUCKET_CAPACITY`, and `TEAM_RATE_PER_SECOND`, then start:
+
+```powershell
+python -m uvicorn app.gateway.server:app --port 8001
+```
+
+Point ContextFlow at it with `GATEWAY_URL=http://127.0.0.1:8001`. The gateway exposes `/v1/chat/completions` and `/metrics`. Provider fallback is sequential and retries are bounded. Spend accounting uses provider-reported cost when available; providers without cost data are not charged yet. Budgets and request buckets are per-process, so this slice is for local development and a single gateway worker.
