@@ -5,7 +5,7 @@ import secrets
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app.gateway.orchestrator import (
@@ -22,6 +22,7 @@ from app.gateway.policies import (
     RedisTokenBucketLimiter,
     SqliteSpendLedger,
 )
+from app.gateway.prometheus import render_prometheus_metrics
 from app.gateway.providers import configured_providers
 
 
@@ -160,6 +161,14 @@ def create_gateway_app(
     @application.get("/metrics")
     def metrics() -> dict:
         return gateway.snapshot() if gateway is not None else {"configured": False}
+
+    @application.get("/metrics/prometheus", include_in_schema=False)
+    def prometheus_metrics() -> Response:
+        snapshot = gateway.snapshot() if gateway is not None else {}
+        return Response(
+            render_prometheus_metrics(snapshot),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
     @application.get("/routing")
     def routing_policy() -> dict:

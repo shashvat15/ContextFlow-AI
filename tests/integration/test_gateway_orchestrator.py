@@ -101,6 +101,10 @@ def test_gateway_endpoint_requires_team_and_returns_openai_shape() -> None:
     assert response.json()["choices"][0]["message"]["content"] == "ok"
     assert response.json()["provider"] == "primary"
     assert client.get("/metrics").json()["requests"] == 1
+    prometheus = client.get("/metrics/prometheus")
+    assert prometheus.status_code == 200
+    assert 'contextflow_gateway_requests_total 1' in prometheus.text
+    assert 'contextflow_gateway_tokens_total{direction="input"} 10' in prometheus.text
 
 
 def test_gateway_reports_unavailable_when_all_providers_fail() -> None:

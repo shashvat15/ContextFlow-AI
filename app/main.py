@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import os
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.core import create_knowledge_service
 from app.gateway import GatewayClient, GatewayUnavailable, create_gateway_client
 from app.generation import GroundedAnswerService, UngroundedAnswer
+from app.observability import HttpMetrics
 from app.retrieval import KnowledgeService
 
 try:
@@ -64,6 +66,26 @@ def create_app(
             runtime.close()
 
     application = FastAPI(title="ContextFlow AI", version="0.1.0", lifespan=lifespan)
+    application.state.http_metrics = HttpMetrics()
+
+    @application.middleware("http")
+    async def observe_http(request: Request, call_next):
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            application.state.http_metrics.observe(
+                request.method, request.url.path, 500, (time.perf_counter() - started) * 1000
+            )
+            raise
+        if request.url.path != "/metrics":
+            application.state.http_metrics.observe(
+                request.method,
+                request.url.path,
+                response.status_code,
+                (time.perf_counter() - started) * 1000,
+            )
+        return response
     application.state.knowledge = knowledge if knowledge is not None else create_knowledge_service()
     application.state.gateway = gateway if gateway is not None else create_gateway_client()
     application.state.answers = GroundedAnswerService(
@@ -87,6 +109,13 @@ def create_app(
     @application.get("/health")
     def health() -> dict:
         return {"status": "ok", "retrieval_backend": backend_name}
+
+    @application.get("/metrics", include_in_schema=False)
+    def prometheus_metrics() -> Response:
+        return Response(
+            application.state.http_metrics.render(),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
     @application.post("/documents")
     def ingest(request: IngestRequest) -> dict:
@@ -197,6 +226,7 @@ def create_app(
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        application.state.http_metrics.observe_agent_route(str(state.get("route", "unknown")))
         return {
             "thread_id": request.thread_id,
             "route": state.get("route"),

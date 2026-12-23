@@ -142,3 +142,17 @@ def test_local_demo_gateway_returns_an_extract_with_a_verified_citation() -> Non
     assert response.json()["provider"] == "demo-extractive"
     assert "A token bucket refills steadily" in response.json()["answer"]
     assert len(response.json()["sources"]) == 1
+
+
+def test_api_exposes_bounded_prometheus_http_metrics() -> None:
+    client = TestClient(
+        create_app(KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex()), CitingGateway())
+    )
+    assert client.get("/health").status_code == 200
+    client.get("/not-a-real-route")
+    metrics = client.get("/metrics")
+    assert metrics.status_code == 200
+    assert "contextflow_http_requests_total" in metrics.text
+    assert 'route="/health"' in metrics.text
+    assert 'route="other"' in metrics.text
+    assert "contextflow_http_request_duration_milliseconds_bucket" in metrics.text

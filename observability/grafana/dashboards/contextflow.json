@@ -1,0 +1,71 @@
+{
+  "uid": "contextflow-overview",
+  "title": "ContextFlow Overview",
+  "tags": ["contextflow"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API request rate by route",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (route) (rate(contextflow_http_requests_total[5m]))", "legendFormat": "{{route}}" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "API request p95 latency (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, route) (rate(contextflow_http_request_duration_milliseconds_bucket[5m])))", "legendFormat": "{{route}}" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Gateway requests and errors per second",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "rate(contextflow_gateway_requests_total[5m])", "legendFormat": "requests" },
+        { "expr": "rate(contextflow_gateway_errors_total[5m])", "legendFormat": "errors" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Gateway tokens per second",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "sum by (direction) (rate(contextflow_gateway_tokens_total[5m]))", "legendFormat": "{{direction}}" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Estimated gateway cost (USD)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "expr": "sum by (provider) (contextflow_gateway_cost_usd_total)", "legendFormat": "{{provider}}" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Provider request outcomes",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [{ "expr": "sum by (provider, outcome) (rate(contextflow_gateway_provider_requests_total[5m]))", "legendFormat": "{{provider}} {{outcome}}" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Agent route selections",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [{ "expr": "sum by (route) (rate(contextflow_agent_routes_total[5m]))", "legendFormat": "{{route}}" }]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Gateway latency summary (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [{ "expr": "contextflow_gateway_latency_milliseconds{quantile=~\"p50|p90|p95\"}", "legendFormat": "{{quantile}}" }]
+    }
+  ]
+}

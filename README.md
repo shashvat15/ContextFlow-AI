@@ -80,6 +80,16 @@ python -m uvicorn app.gateway.server:app --port 8001 --env-file .env
 
 Point ContextFlow at it with `GATEWAY_URL=http://127.0.0.1:8001`. The gateway exposes `/v1/chat/completions`, `/routing`, and `/metrics`. Redis enforces atomic token buckets for both team and user across gateway processes. SQLite persists individual spend records and atomically checks team and user caps. Circuit state and in-memory latency/provider metrics are process-local, so each worker reports its own circuit and metrics snapshot. The included local Redis service has persistent storage enabled.
 
+## Observability
+
+The API exports bounded-cardinality HTTP request counts and latency histograms at `http://127.0.0.1:8000/metrics`. The gateway keeps its JSON diagnostics at `/metrics` and exports Prometheus text metrics at `/metrics/prometheus`, including token totals, provider outcomes, estimated cost, fallbacks, and latency summary values. Start Prometheus and Grafana after starting the API and gateway:
+
+```powershell
+docker compose up -d prometheus grafana
+```
+
+Prometheus scrapes both local services every 15 seconds. Open Grafana at `http://127.0.0.1:3000` (local admin credentials are `admin` / `contextflow-local`) and select the provisioned **ContextFlow Overview** dashboard. The dashboard shows API request rates and p95 latency, agent route selections, gateway request/error rates, token rates, estimated cost, and provider outcomes. Metrics are in-process snapshots and reset when a service restarts; run one process per service for this local setup.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:
