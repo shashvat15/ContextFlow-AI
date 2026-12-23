@@ -126,6 +126,8 @@ Open the web console at `http://127.0.0.1:8080`, API docs at `http://127.0.0.1:8
 
 The compose build was added after the local Python and frontend suites. This workspace has no Docker executable, so image builds and the end-to-end stack startup still need to be checked on a Docker-enabled machine.
 
+See the [five-minute demo walkthrough](docs/demo-script.md) for a local run and an interview-oriented explanation of the main system boundaries.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:
