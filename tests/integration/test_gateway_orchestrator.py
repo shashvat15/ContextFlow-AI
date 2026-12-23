@@ -105,6 +105,8 @@ def test_gateway_endpoint_requires_team_and_returns_openai_shape() -> None:
     assert prometheus.status_code == 200
     assert 'contextflow_gateway_requests_total 1' in prometheus.text
     assert 'contextflow_gateway_tokens_total{direction="input"} 10' in prometheus.text
+    assert 'contextflow_gateway_model_requests_total{provider="primary",model="test-model"} 1' in prometheus.text
+    assert 'contextflow_gateway_team_spend_usd_total{team="team-a"} 0.01' in prometheus.text
 
 
 def test_gateway_reports_unavailable_when_all_providers_fail() -> None:

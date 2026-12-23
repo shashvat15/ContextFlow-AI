@@ -66,6 +66,34 @@
       "title": "Gateway latency summary (ms)",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
       "targets": [{ "expr": "contextflow_gateway_latency_milliseconds{quantile=~\"p50|p90|p95\"}", "legendFormat": "{{quantile}}" }]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Gateway fallback events",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "targets": [{ "expr": "increase(contextflow_gateway_fallbacks_total[5m])", "legendFormat": "fallbacks / 5m" }]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Estimated spend by team (USD)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "targets": [{ "expr": "contextflow_gateway_team_spend_usd_total", "legendFormat": "{{team}}" }]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Successful requests by model",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 40 },
+      "targets": [{ "expr": "sum by (provider, model) (rate(contextflow_gateway_model_requests_total[5m]))", "legendFormat": "{{provider}} / {{model}}" }]
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Provider circuit state (0 closed, 1 half-open, 2 open)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 40 },
+      "targets": [{ "expr": "contextflow_gateway_provider_circuit_state", "legendFormat": "{{provider}}" }]
     }
   ]
 }

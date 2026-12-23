@@ -45,6 +45,50 @@ def render_prometheus_metrics(snapshot: dict[str, Any]) -> str:
         )
     lines.extend(
         [
+            "# HELP contextflow_gateway_model_requests_total Successful requests by provider and model.",
+            "# TYPE contextflow_gateway_model_requests_total counter",
+        ]
+    )
+    for provider_model, count in sorted(snapshot.get("model_success", {}).items()):
+        provider, _, model = provider_model.partition(":")
+        lines.append(
+            f"contextflow_gateway_model_requests_total{{provider={_label(provider)},model={_label(model)}}} {int(count)}"
+        )
+    lines.extend(
+        [
+            "# HELP contextflow_gateway_team_spend_usd_total Estimated spend by team in USD.",
+            "# TYPE contextflow_gateway_team_spend_usd_total gauge",
+        ]
+    )
+    for team_id, amount in sorted(snapshot.get("spend_usd_by_team", {}).items()):
+        lines.append(
+            f"contextflow_gateway_team_spend_usd_total{{team={_label(team_id)}}} {float(amount)}"
+        )
+    lines.extend(
+        [
+            "# HELP contextflow_gateway_provider_latency_milliseconds Average provider request latency.",
+            "# TYPE contextflow_gateway_provider_latency_milliseconds gauge",
+        ]
+    )
+    for provider, values in sorted(snapshot.get("provider_latency_ms", {}).items()):
+        if values.get("average") is not None:
+            lines.append(
+                f"contextflow_gateway_provider_latency_milliseconds{{provider={_label(provider)}}} {float(values['average'])}"
+            )
+    lines.extend(
+        [
+            "# HELP contextflow_gateway_provider_circuit_state Provider circuit state (closed=0, half_open=1, open=2).",
+            "# TYPE contextflow_gateway_provider_circuit_state gauge",
+        ]
+    )
+    circuit_values = {"closed": 0, "half_open": 1, "open": 2}
+    for provider, state in sorted(snapshot.get("circuit_state_by_provider", {}).items()):
+        if state in circuit_values:
+            lines.append(
+                f"contextflow_gateway_provider_circuit_state{{provider={_label(provider)}}} {circuit_values[state]}"
+            )
+    lines.extend(
+        [
             "# HELP contextflow_gateway_latency_milliseconds Gateway latency summary values.",
             "# TYPE contextflow_gateway_latency_milliseconds gauge",
         ]
