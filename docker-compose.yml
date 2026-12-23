@@ -2,8 +2,8 @@
   qdrant:
     image: qdrant/qdrant:v1.21.0
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
     volumes:
       - contextflow_qdrant:/qdrant/storage
     healthcheck:
@@ -25,12 +25,83 @@
       timeout: 3s
       retries: 20
 
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "app.gateway.server:app", "--host", "0.0.0.0", "--port", "8001"]
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - contextflow_gateway_data:/app/.data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: .env
+    environment:
+      CONTEXTFLOW_BACKEND: qdrant
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
+      GATEWAY_URL: http://gateway:8001
+      GATEWAY_SERVER_API_KEY: ${GATEWAY_SERVER_API_KEY:-}
+      GATEWAY_API_KEY: ${GATEWAY_SERVER_API_KEY:-}
+      EMBEDDING_BACKEND: hashing
+      RERANKER_BACKEND: fusion
+      FRONTEND_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - contextflow_api_data:/app/.data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://127.0.0.1:8000}
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      api:
+        condition: service_healthy
+
   prometheus:
     image: prom/prometheus:v3.10.0
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
       - contextflow_prometheus:/prometheus
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -59,4 +130,6 @@ volumes:
   contextflow_redis:
   contextflow_prometheus:
   contextflow_grafana:
+  contextflow_api_data:
+  contextflow_gateway_data:
 

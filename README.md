@@ -111,6 +111,21 @@ npm.cmd run dev
 
 Open `http://127.0.0.1:5173`. The console includes grounded and agent chat, locally saved conversation history, source and character-range inspection, document uploads, approval decisions, evaluation summaries, and links to Grafana and Jaeger. Set `VITE_API_BASE_URL` to point it at an API on a different host. The API allows the local Vite origins by default; configure `FRONTEND_ORIGINS` as a comma-separated allowlist for other origins.
 
+## Docker Compose deployment
+
+The compose stack builds the API, gateway, and web console and starts Qdrant, Redis, Prometheus, Grafana, and Jaeger. Copy the environment template and configure at least one gateway provider slot with its URL, simple/complex model IDs, and token prices before making model-backed requests:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and fill GATEWAY_PRIMARY_* provider settings.
+docker compose up --build -d
+docker compose ps
+```
+
+Open the web console at `http://127.0.0.1:8080`, API docs at `http://127.0.0.1:8000/docs`, Grafana at `http://127.0.0.1:3000`, and Jaeger at `http://127.0.0.1:16686`. Container health checks cover the web, API, gateway, Qdrant, and Redis. The app and gateway persist SQLite state in named volumes; Qdrant and Redis also persist their data. `docker compose down` stops containers and preserves those volumes. For Ollama running on the host, set its provider URL to `http://host.docker.internal:11434/v1`. Set `VITE_API_BASE_URL` before building if the browser must reach the API at a different host or port. Local admin credentials for Grafana are documented above.
+
+The compose build was added after the local Python and frontend suites. This workspace has no Docker executable, so image builds and the end-to-end stack startup still need to be checked on a Docker-enabled machine.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:

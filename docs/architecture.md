@@ -14,7 +14,7 @@ The first retriever is simple and measurable. Dense search, BM25 fusion, reranki
 
 ## Storage boundaries
 
-PostgreSQL is planned as the source of truth for documents and ingestion status. Qdrant stores chunk vectors and payloads needed for tenant filtering, citations, and rebuilding the in-memory BM25 snapshot after restart. Embedded Qdrant is convenient for a single local process; the same adapter can connect to a Qdrant server. The current API accepts document text directly; file upload and durable document cataloging are later ingestion work.
+PostgreSQL is planned as the source of truth for documents and ingestion status. Qdrant stores chunk vectors and payloads needed for tenant filtering, citations, and rebuilding the in-memory BM25 snapshot after restart. Embedded Qdrant is convenient for a single local process; the same adapter can connect to a Qdrant server. The React console uploads local Markdown/text files by reading them in the browser and sending their text through the document API. A durable document catalog remains later ingestion work.
 
 ## Security boundaries
 
@@ -32,4 +32,25 @@ The SQLite ledger is a durable single-host development option. A multi-host depl
 
 ## Deferred decisions
 
-The system remains a modular monolith for now. The `/ask` API sends prompts through the gateway client interface, and only returns citations that resolve to selected context chunks. A deterministic extractive gateway is available for local demos; configured model-backed calls target the standalone gateway service. Frontend and full distributed tracing remain deferred.
+The system remains a modular monolith for now. The `/ask` API sends prompts through the gateway client interface, and only returns citations that resolve to selected context chunks. A deterministic extractive gateway is available for local demos; configured model-backed calls target the standalone gateway service. SQLite and in-process metrics remain single-host development choices.
+
+## Local deployment shape
+
+```mermaid
+flowchart LR
+    Browser --> Web[React console]
+    Web --> API[FastAPI application]
+    API --> Qdrant[(Qdrant)]
+    API --> Gateway[LLM gateway]
+    API --> AgentDB[(Agent SQLite checkpoints)]
+    Gateway --> Redis[(Redis rate limits)]
+    Gateway --> SpendDB[(Spend SQLite ledger)]
+    Gateway --> Provider[Configured LLM provider]
+    API -. OTLP traces .-> Jaeger
+    Gateway -. OTLP traces .-> Jaeger
+    Prometheus --> API
+    Prometheus --> Gateway
+    Grafana --> Prometheus
+```
+
+Docker Compose publishes local development ports on loopback. Qdrant, Redis, gateway spend state, and agent checkpoints use named volumes. A model provider is optional for booting the stack but required for model-backed `/ask` responses. Provider credentials and token prices are supplied through `.env` and are not copied into the image.
