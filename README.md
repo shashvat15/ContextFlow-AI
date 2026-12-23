@@ -132,6 +132,8 @@ See the [five-minute demo walkthrough](docs/demo-script.md) for a local run and 
 
 GitHub Actions runs Ruff and the Python integration/unit suite on Python 3.11 and 3.12, then installs the locked frontend dependencies and runs the TypeScript production build on Node 22 for pushes and pull requests.
 
+Dependabot checks Python packages, the frontend lockfile, and GitHub Actions weekly and opens bounded update pull requests.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:
