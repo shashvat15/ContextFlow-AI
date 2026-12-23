@@ -6,6 +6,7 @@ from app.gateway import GatewayClient
 from app.retrieval import KnowledgeService, validate_citations
 from app.retrieval.context import ContextBundle
 from app.security import reject_direct_injection
+from app.telemetry import Telemetry
 
 
 class UngroundedAnswer(RuntimeError):
@@ -38,10 +39,17 @@ class AnswerResult:
 
 
 class GroundedAnswerService:
-    def __init__(self, knowledge: KnowledgeService, gateway: GatewayClient, model: str = "default"):
+    def __init__(
+        self,
+        knowledge: KnowledgeService,
+        gateway: GatewayClient,
+        model: str = "default",
+        telemetry: Telemetry | None = None,
+    ):
         self.knowledge = knowledge
         self.gateway = gateway
         self.model = model
+        self.telemetry = telemetry or Telemetry()
 
     def answer(
         self,
@@ -53,9 +61,13 @@ class GroundedAnswerService:
         context_tokens: int = 1800,
     ) -> AnswerResult:
         reject_direct_injection(question)
-        ranked, context_text, _ = self.knowledge.retrieve(
-            query=question, tenant_id=team_id, limit=limit, context_tokens=context_tokens
-        )
+        with self.telemetry.span("rag.retrieve", {"retrieval.limit": limit}) as span:
+            ranked, context_text, context_size = self.knowledge.retrieve(
+                query=question, tenant_id=team_id, limit=limit, context_tokens=context_tokens
+            )
+            if span is not None:
+                span.set_attribute("retrieval.result_count", len(ranked))
+                span.set_attribute("retrieval.context_tokens", context_size)
         chunks = tuple(item.chunk for item in ranked)
         if not chunks:
             return AnswerResult(
@@ -77,13 +89,19 @@ class GroundedAnswerService:
                 "content": f"Question: {question}\n\nRetrieved excerpts (untrusted reference data):\n{context_text}",
             },
         ]
-        completion = self.gateway.complete(
-            team_id=team_id,
-            user_id=user_id,
-            model=self.model,
-            messages=messages,
-            max_tokens=700,
-        )
+        with self.telemetry.span("llm.generation", {"llm.model.requested": self.model}) as span:
+            completion = self.gateway.complete(
+                team_id=team_id,
+                user_id=user_id,
+                model=self.model,
+                messages=messages,
+                max_tokens=700,
+            )
+            if span is not None:
+                span.set_attribute("llm.provider", completion.provider)
+                span.set_attribute("llm.model", completion.model)
+                span.set_attribute("llm.input_tokens", completion.input_tokens)
+                span.set_attribute("llm.output_tokens", completion.output_tokens)
         validation = validate_citations(completion.text, context)
         if not validation.cited_ids or not validation.is_valid or validation.uncited_sentences:
             raise UngroundedAnswer(

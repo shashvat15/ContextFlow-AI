@@ -156,3 +156,13 @@ def test_api_exposes_bounded_prometheus_http_metrics() -> None:
     assert 'route="/health"' in metrics.text
     assert 'route="other"' in metrics.text
     assert "contextflow_http_request_duration_milliseconds_bucket" in metrics.text
+
+
+def test_tracing_is_optional_when_no_otlp_endpoint_is_configured(monkeypatch) -> None:
+    from app.telemetry import configure_tracing
+
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    telemetry = configure_tracing("test-api")
+    assert telemetry.enabled is False
+    with telemetry.span("test.span") as span:
+        assert span is None

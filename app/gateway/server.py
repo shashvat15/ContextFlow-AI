@@ -24,6 +24,7 @@ from app.gateway.policies import (
 )
 from app.gateway.prometheus import render_prometheus_metrics
 from app.gateway.providers import configured_providers
+from app.telemetry import configure_tracing
 
 
 class CompletionRequest(BaseModel):
@@ -78,11 +79,26 @@ def create_gateway_app(
         redis_client = getattr(getattr(active_gateway, "token_limiter", None), "redis", None)
         if redis_client is not None and hasattr(redis_client, "close"):
             redis_client.close()
+        application.state.telemetry.shutdown()
 
     application = FastAPI(
         title="ContextFlow LLM Gateway", version="0.3.0", lifespan=lifespan
     )
     application.state.gateway = gateway
+    application.state.telemetry = configure_tracing(os.getenv("OTEL_SERVICE_NAME", "contextflow-gateway"))
+
+    @application.middleware("http")
+    async def trace_gateway_request(request, call_next):
+        route = "/v1/chat/completions" if request.url.path == "/v1/chat/completions" else "other"
+        with application.state.telemetry.span(
+            "http.server.request",
+            {"http.request.method": request.method, "http.route": route},
+            application.state.telemetry.extract(request.headers),
+        ) as span:
+            response = await call_next(request)
+            if span is not None:
+                span.set_attribute("http.response.status_code", response.status_code)
+        return response
 
     @application.get("/health")
     def health() -> dict:
@@ -96,6 +112,7 @@ def create_gateway_app(
             "configured": gateway is not None,
             "rate_limiter": limiter_mode,
             "spend_ledger": type(gateway.spend_ledger).__name__ if gateway is not None else None,
+            "tracing_enabled": application.state.telemetry.enabled,
         }
 
     @application.post("/v1/chat/completions")

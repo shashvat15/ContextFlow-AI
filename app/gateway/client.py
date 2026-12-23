@@ -7,6 +7,8 @@ from typing import Protocol
 
 import httpx
 
+from app.telemetry import Telemetry
+
 
 @dataclass(frozen=True, slots=True)
 class GatewayResponse:
@@ -38,10 +40,17 @@ class GatewayUnavailable(RuntimeError):
 class HTTPGatewayClient:
     """OpenAI-compatible client aimed at a gateway URL, never a provider URL directly."""
 
-    def __init__(self, base_url: str, api_key: str | None = None, timeout_seconds: float = 60):
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str | None = None,
+        timeout_seconds: float = 60,
+        telemetry: Telemetry | None = None,
+    ):
         self.endpoint = base_url.rstrip("/") + "/v1/chat/completions"
         self.api_key = api_key
         self.timeout_seconds = timeout_seconds
+        self.telemetry = telemetry or Telemetry()
 
     def complete(
         self,
@@ -57,6 +66,7 @@ class HTTPGatewayClient:
             headers["x-contextflow-user-id"] = user_id
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        self.telemetry.inject(headers)
         started = time.perf_counter()
         try:
             response = httpx.post(
@@ -110,8 +120,8 @@ class DemoGatewayClient:
         return GatewayResponse(text, "demo-extractive", "local-extractive-v1", input_tokens, max(1, len(text) // 4), 0.0)
 
 
-def create_gateway_client() -> GatewayClient:
+def create_gateway_client(telemetry: Telemetry | None = None) -> GatewayClient:
     base_url = os.getenv("GATEWAY_URL", "").strip()
     if not base_url:
         return DemoGatewayClient()
-    return HTTPGatewayClient(base_url, os.getenv("GATEWAY_API_KEY"))
+    return HTTPGatewayClient(base_url, os.getenv("GATEWAY_API_KEY"), telemetry=telemetry)

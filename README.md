@@ -90,6 +90,15 @@ docker compose up -d prometheus grafana
 
 Prometheus scrapes both local services every 15 seconds. Open Grafana at `http://127.0.0.1:3000` (local admin credentials are `admin` / `contextflow-local`) and select the provisioned **ContextFlow Overview** dashboard. The dashboard shows API request rates and p95 latency, agent route selections, gateway request/error rates, token rates, estimated cost, and provider outcomes. Metrics are in-process snapshots and reset when a service restarts; run one process per service for this local setup.
 
+Optional distributed traces use OpenTelemetry OTLP over HTTP. Install the SDK and exporter, then start Jaeger with the dashboards:
+
+```powershell
+pip install -e ".[observability]"
+docker compose up -d prometheus grafana jaeger
+```
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` in `.env` before starting the API and gateway. Jaeger is available at `http://127.0.0.1:16686`. Traces cover API requests, retrieval, answer generation, agent invocation, and gateway requests; trace attributes omit prompts and tenant/user IDs. Jaeger’s local all-in-one storage is in memory, so traces clear on restart. The tracing SDK is optional and the application remains usable when it is not installed or configured.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:

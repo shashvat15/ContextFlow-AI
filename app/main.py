@@ -12,6 +12,7 @@ from app.gateway import GatewayClient, GatewayUnavailable, create_gateway_client
 from app.generation import GroundedAnswerService, UngroundedAnswer
 from app.observability import HttpMetrics
 from app.retrieval import KnowledgeService
+from app.telemetry import configure_tracing
 
 try:
     from app.agents.supervisor import ConversationOwnershipError
@@ -64,15 +65,25 @@ def create_app(
         runtime = getattr(application.state, "agent_runtime", None)
         if runtime is not None and hasattr(runtime, "close"):
             runtime.close()
+        application.state.telemetry.shutdown()
 
     application = FastAPI(title="ContextFlow AI", version="0.1.0", lifespan=lifespan)
     application.state.http_metrics = HttpMetrics()
+    application.state.telemetry = configure_tracing(os.getenv("OTEL_SERVICE_NAME", "contextflow-api"))
 
     @application.middleware("http")
     async def observe_http(request: Request, call_next):
         started = time.perf_counter()
         try:
-            response = await call_next(request)
+            route = request.url.path if request.url.path in {"/health", "/documents", "/retrieve", "/ask", "/agent/chat", "/agent/approval", "/metrics"} else "other"
+            with application.state.telemetry.span(
+                "http.server.request",
+                {"http.request.method": request.method, "http.route": route},
+                application.state.telemetry.extract(request.headers),
+            ) as span:
+                response = await call_next(request)
+                if span is not None:
+                    span.set_attribute("http.response.status_code", response.status_code)
         except Exception:
             application.state.http_metrics.observe(
                 request.method, request.url.path, 500, (time.perf_counter() - started) * 1000
@@ -87,11 +98,12 @@ def create_app(
             )
         return response
     application.state.knowledge = knowledge if knowledge is not None else create_knowledge_service()
-    application.state.gateway = gateway if gateway is not None else create_gateway_client()
+    application.state.gateway = gateway if gateway is not None else create_gateway_client(application.state.telemetry)
     application.state.answers = GroundedAnswerService(
         application.state.knowledge,
         application.state.gateway,
         model=os.getenv("GATEWAY_MODEL", "auto"),
+        telemetry=application.state.telemetry,
     )
     if agent_runtime is not None:
         application.state.agent_runtime = agent_runtime
@@ -108,7 +120,11 @@ def create_app(
 
     @application.get("/health")
     def health() -> dict:
-        return {"status": "ok", "retrieval_backend": backend_name}
+        return {
+            "status": "ok",
+            "retrieval_backend": backend_name,
+            "tracing_enabled": application.state.telemetry.enabled,
+        }
 
     @application.get("/metrics", include_in_schema=False)
     def prometheus_metrics() -> Response:
@@ -132,12 +148,18 @@ def create_app(
     @application.post("/retrieve")
     def retrieve(request: RetrieveRequest) -> dict:
         try:
-            results, context, estimated_tokens = application.state.knowledge.retrieve(
-                query=request.query,
-                tenant_id=request.tenant_id,
-                limit=request.limit,
-                context_tokens=request.context_tokens,
-            )
+            with application.state.telemetry.span(
+                "rag.retrieve", {"retrieval.limit": request.limit}
+            ) as span:
+                results, context, estimated_tokens = application.state.knowledge.retrieve(
+                    query=request.query,
+                    tenant_id=request.tenant_id,
+                    limit=request.limit,
+                    context_tokens=request.context_tokens,
+                )
+                if span is not None:
+                    span.set_attribute("retrieval.result_count", len(results))
+                    span.set_attribute("retrieval.context_tokens", estimated_tokens)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {
@@ -216,12 +238,15 @@ def create_app(
                 detail="install the agents extra to enable persistent agent conversations",
             )
         try:
-            state = runtime.invoke(
-                question=request.question,
-                team_id=request.tenant_id,
-                thread_id=request.thread_id,
-                user_id=user_id,
-            )
+            with application.state.telemetry.span("agent.invoke") as span:
+                state = runtime.invoke(
+                    question=request.question,
+                    team_id=request.tenant_id,
+                    thread_id=request.thread_id,
+                    user_id=user_id,
+                )
+                if span is not None:
+                    span.set_attribute("agent.route", str(state.get("route", "unknown")))
         except ConversationOwnershipError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
