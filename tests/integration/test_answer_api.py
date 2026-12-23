@@ -6,9 +6,10 @@ from app.retrieval import HashingEmbeddings, InMemoryVectorIndex, KnowledgeServi
 
 
 class CitingGateway:
-    def __init__(self, cite_first: bool = True):
+    def __init__(self, cite_first: bool = True, extra_uncited_sentence: bool = False):
         self.called = 0
         self.cite_first = cite_first
+        self.extra_uncited_sentence = extra_uncited_sentence
         self.user_id = None
         self.messages = None
 
@@ -18,8 +19,11 @@ class CitingGateway:
         self.messages = messages
         user_text = messages[1]["content"]
         chunk_id = user_text.split("[cite:", 1)[1].split("]", 1)[0] if self.cite_first else "00000000-0000-0000-0000-000000000099"
+        answer = f"A token bucket refills steadily. [cite:{chunk_id}]"
+        if self.extra_uncited_sentence:
+            answer += " It also allows bursts."
         return GatewayResponse(
-            f"A token bucket refills steadily. [cite:{chunk_id}]",
+            answer,
             "test-gateway", model, 12, 9, 0.0001, 14.0,
         )
 
@@ -59,6 +63,20 @@ def test_ask_rejects_a_gateway_citation_not_in_retrieved_context() -> None:
     assert response.status_code == 502
     assert gateway.called == 1
     assert gateway.user_id is None
+
+
+def test_ask_rejects_uncited_sentence_even_when_another_sentence_has_a_valid_citation() -> None:
+    knowledge = KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex())
+    gateway = CitingGateway(extra_uncited_sentence=True)
+    client = TestClient(create_app(knowledge, gateway))
+    client.post("/documents", json={
+        "document_id": "limits", "tenant_id": "team-a", "source_name": "limits.md",
+        "content": "A token bucket refills steadily and permits bursts.",
+    })
+    response = client.post("/ask", json={
+        "tenant_id": "team-a", "question": "How does the token bucket refill?",
+    })
+    assert response.status_code == 502
 
 
 def test_ask_abstains_without_sources_and_skips_gateway() -> None:

@@ -85,8 +85,11 @@ class GroundedAnswerService:
             max_tokens=700,
         )
         validation = validate_citations(completion.text, context)
-        if not validation.cited_ids or not validation.is_valid:
-            raise UngroundedAnswer("gateway answer lacked a verified citation or cited an unknown chunk")
+        if not validation.cited_ids or not validation.is_valid or validation.uncited_sentences:
+            raise UngroundedAnswer(
+                "gateway answer lacked a verified citation, cited an unknown chunk, "
+                "or contained an uncited sentence"
+            )
         by_id = {chunk.chunk_id.lower(): chunk for chunk in chunks}
         sources = tuple(
             AnswerSource(
