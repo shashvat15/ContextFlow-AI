@@ -11,7 +11,7 @@ from app.agents import (
 
 
 class FakeAnswers:
-    def answer(self, *, question, team_id):
+    def answer(self, *, question, team_id, user_id=None):
         return SimpleNamespace(
             answer=f"Grounded answer for {question} [cite:00000000-0000-0000-0000-000000000001]",
             sources=(),
@@ -58,6 +58,22 @@ def test_approval_rejection_and_thread_owner_are_enforced() -> None:
     rejected = workflow.approve(approved=False, team_id="team-a", thread_id="t4")
     assert rejected["approval_status"] == "rejected"
     assert "No action has been performed" in rejected["answer"]
+
+
+def test_agent_threads_are_bound_to_user_as_well_as_team() -> None:
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    workflow = SupervisorWorkflow(FakeAnswers(), checkpointer=InMemorySaver())
+    workflow.invoke(
+        question="Calculate 2 + 2", team_id="team-a", user_id="user-a", thread_id="user-thread"
+    )
+    try:
+        workflow.invoke(
+            question="Calculate 3 + 3", team_id="team-a", user_id="user-b", thread_id="user-thread"
+        )
+        assert False, "expected cross-user thread access to be rejected"
+    except ConversationOwnershipError:
+        pass
 
 
 def test_sqlite_checkpointer_persists_thread_history_and_enforces_owner(tmp_path) -> None:

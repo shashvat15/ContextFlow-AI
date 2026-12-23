@@ -22,6 +22,8 @@ Route = Literal["retrieval", "tool", "escalation"]
 class AgentState(TypedDict, total=False):
     question: str
     team_id: str
+    user_id: str
+    owner_user_id: str
     owner_team_id: str
     route: Route
     answer: str
@@ -132,9 +134,14 @@ class SupervisorWorkflow:
             prior_owner = state.get("owner_team_id")
             if prior_owner is not None and prior_owner != team_id:
                 raise ConversationOwnershipError("conversation belongs to another team")
+            user_id = state.get("user_id", "team-shared")
+            prior_user = state.get("owner_user_id")
+            if prior_user is not None and prior_user != user_id:
+                raise ConversationOwnershipError("conversation belongs to another user")
             route = classify_question(state["question"])
             return {
                 "owner_team_id": team_id,
+                "owner_user_id": user_id,
                 "route": route,
                 "requires_approval": route == "escalation",
                 "approval_action": state["question"] if route == "escalation" else "",
@@ -150,7 +157,9 @@ class SupervisorWorkflow:
             }
 
         def retrieval_agent(state: AgentState) -> dict:
-            result = self.answers.answer(question=state["question"], team_id=state["team_id"])
+            result = self.answers.answer(
+                question=state["question"], team_id=state["team_id"], user_id=state.get("user_id")
+            )
             sources = [
                 {
                     "chunk_id": source.chunk_id,
@@ -241,13 +250,19 @@ class SupervisorWorkflow:
         builder.add_edge("escalation_agent", END)
         return builder.compile(checkpointer=checkpointer)
 
-    def invoke(self, *, question: str, team_id: str, thread_id: str) -> AgentState:
+    def invoke(
+        self, *, question: str, team_id: str, thread_id: str, user_id: str | None = None
+    ) -> AgentState:
         if not thread_id or len(thread_id) > 128:
             raise ValueError("thread_id must be between 1 and 128 characters")
         config = {"configurable": {"thread_id": thread_id}}
-        return self.graph.invoke({"question": question, "team_id": team_id}, config)
+        return self.graph.invoke(
+            {"question": question, "team_id": team_id, "user_id": user_id or "team-shared"}, config
+        )
 
-    def approve(self, *, approved: bool, team_id: str, thread_id: str) -> AgentState:
+    def approve(
+        self, *, approved: bool, team_id: str, thread_id: str, user_id: str | None = None
+    ) -> AgentState:
         if not thread_id or len(thread_id) > 128:
             raise ValueError("thread_id must be between 1 and 128 characters")
         config = {"configurable": {"thread_id": thread_id}}
@@ -257,6 +272,8 @@ class SupervisorWorkflow:
             raise ValueError("conversation thread does not exist")
         if values.get("owner_team_id") != team_id:
             raise ConversationOwnershipError("conversation belongs to another team")
+        if values.get("owner_user_id", "team-shared") != (user_id or "team-shared"):
+            raise ConversationOwnershipError("conversation belongs to another user")
         if values.get("route") != "escalation" or not values.get("requires_approval"):
             raise ValueError("conversation has no pending approval")
         if not snapshot.tasks or not any(task.interrupts for task in snapshot.tasks):

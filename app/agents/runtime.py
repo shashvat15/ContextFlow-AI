@@ -28,9 +28,15 @@ class PersistentAgentRuntime:
             self._context_manager.__exit__(None, None, None)
             self._context_manager = None
 
-    def invoke(self, *, question: str, team_id: str, thread_id: str) -> dict:
-        return self.workflow.invoke(question=question, team_id=team_id, thread_id=thread_id)
+    def invoke(self, *, question: str, team_id: str, thread_id: str, user_id: str | None = None) -> dict:
+        return self.workflow.invoke(
+            question=question, team_id=team_id, thread_id=thread_id, user_id=user_id
+        )
 
-    def approve(self, *, approved: bool, team_id: str, thread_id: str) -> dict:
-        return self.workflow.approve(approved=approved, team_id=team_id, thread_id=thread_id)
+    def approve(
+        self, *, approved: bool, team_id: str, thread_id: str, user_id: str | None = None
+    ) -> dict:
+        return self.workflow.approve(
+            approved=approved, team_id=team_id, thread_id=thread_id, user_id=user_id
+        )
 

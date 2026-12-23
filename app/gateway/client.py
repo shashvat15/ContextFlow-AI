@@ -21,7 +21,13 @@ class GatewayResponse:
 
 class GatewayClient(Protocol):
     def complete(
-        self, *, team_id: str, model: str, messages: Sequence[dict[str, str]], max_tokens: int
+        self,
+        *,
+        team_id: str,
+        model: str,
+        messages: Sequence[dict[str, str]],
+        max_tokens: int,
+        user_id: str | None = None,
     ) -> GatewayResponse: ...
 
 
@@ -38,9 +44,17 @@ class HTTPGatewayClient:
         self.timeout_seconds = timeout_seconds
 
     def complete(
-        self, *, team_id: str, model: str, messages: Sequence[dict[str, str]], max_tokens: int
+        self,
+        *,
+        team_id: str,
+        model: str,
+        messages: Sequence[dict[str, str]],
+        max_tokens: int,
+        user_id: str | None = None,
     ) -> GatewayResponse:
         headers = {"x-contextflow-team-id": team_id}
+        if user_id:
+            headers["x-contextflow-user-id"] = user_id
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         started = time.perf_counter()
@@ -77,7 +91,13 @@ class DemoGatewayClient:
     _SOURCE = re.compile(r"\[cite:([0-9a-f-]{36})\] source=[^\n]+\n([^\n]+)", re.IGNORECASE)
 
     def complete(
-        self, *, team_id: str, model: str, messages: Sequence[dict[str, str]], max_tokens: int
+        self,
+        *,
+        team_id: str,
+        model: str,
+        messages: Sequence[dict[str, str]],
+        max_tokens: int,
+        user_id: str | None = None,
     ) -> GatewayResponse:
         user_message = next((message["content"] for message in reversed(messages) if message["role"] == "user"), "")
         match = self._SOURCE.search(user_message)

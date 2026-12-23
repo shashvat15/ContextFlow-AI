@@ -9,9 +9,11 @@ class CitingGateway:
     def __init__(self, cite_first: bool = True):
         self.called = 0
         self.cite_first = cite_first
+        self.user_id = None
 
-    def complete(self, *, team_id, model, messages, max_tokens):
+    def complete(self, *, team_id, model, messages, max_tokens, user_id=None):
         self.called += 1
+        self.user_id = user_id
         user_text = messages[1]["content"]
         chunk_id = user_text.split("[cite:", 1)[1].split("]", 1)[0] if self.cite_first else "00000000-0000-0000-0000-000000000099"
         return GatewayResponse(
@@ -30,11 +32,12 @@ def test_ask_endpoint_returns_only_verified_sources() -> None:
     })
     response = client.post("/ask", json={
         "tenant_id": "team-a", "question": "How does the token bucket refill?",
-    })
+    }, headers={"x-contextflow-user-id": "user-a"})
     assert response.status_code == 200
     payload = response.json()
     assert payload["provider"] == "test-gateway"
     assert payload["usage"]["input_tokens"] == 12
+    assert gateway.user_id == "user-a"
     assert len(payload["sources"]) == 1
     assert payload["sources"][0]["document_id"] == "limits"
     assert f"[cite:{payload['sources'][0]['chunk_id']}]" in payload["answer"]
@@ -53,6 +56,7 @@ def test_ask_rejects_a_gateway_citation_not_in_retrieved_context() -> None:
     })
     assert response.status_code == 502
     assert gateway.called == 1
+    assert gateway.user_id is None
 
 
 def test_ask_abstains_without_sources_and_skips_gateway() -> None:

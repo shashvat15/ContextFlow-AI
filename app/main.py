@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core import create_knowledge_service
@@ -69,7 +69,7 @@ def create_app(
     application.state.answers = GroundedAnswerService(
         application.state.knowledge,
         application.state.gateway,
-        model=os.getenv("GATEWAY_MODEL", "default"),
+        model=os.getenv("GATEWAY_MODEL", "auto"),
     )
     if agent_runtime is not None:
         application.state.agent_runtime = agent_runtime
@@ -133,11 +133,15 @@ def create_app(
         }
 
     @application.post("/ask")
-    def ask(request: AskRequest) -> dict:
+    def ask(
+        request: AskRequest,
+        user_id: str | None = Header(default=None, alias="x-contextflow-user-id"),
+    ) -> dict:
         try:
             answer = application.state.answers.answer(
                 question=request.question,
                 team_id=request.tenant_id,
+                user_id=user_id,
                 limit=request.limit,
                 context_tokens=request.context_tokens,
             )
@@ -172,7 +176,10 @@ def create_app(
         }
 
     @application.post("/agent/chat")
-    def agent_chat(request: AgentChatRequest) -> dict:
+    def agent_chat(
+        request: AgentChatRequest,
+        user_id: str | None = Header(default=None, alias="x-contextflow-user-id"),
+    ) -> dict:
         runtime = application.state.agent_runtime
         if runtime is None:
             raise HTTPException(
@@ -184,6 +191,7 @@ def create_app(
                 question=request.question,
                 team_id=request.tenant_id,
                 thread_id=request.thread_id,
+                user_id=user_id,
             )
         except ConversationOwnershipError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -203,7 +211,10 @@ def create_app(
         }
 
     @application.post("/agent/approval")
-    def agent_approval(request: AgentApprovalRequest) -> dict:
+    def agent_approval(
+        request: AgentApprovalRequest,
+        user_id: str | None = Header(default=None, alias="x-contextflow-user-id"),
+    ) -> dict:
         runtime = application.state.agent_runtime
         if runtime is None:
             raise HTTPException(
@@ -215,6 +226,7 @@ def create_app(
                 approved=request.approved,
                 team_id=request.tenant_id,
                 thread_id=request.thread_id,
+                user_id=user_id,
             )
         except ConversationOwnershipError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc

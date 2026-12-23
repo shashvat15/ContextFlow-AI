@@ -42,7 +42,15 @@ class GroundedAnswerService:
         self.gateway = gateway
         self.model = model
 
-    def answer(self, *, question: str, team_id: str, limit: int = 5, context_tokens: int = 1800) -> AnswerResult:
+    def answer(
+        self,
+        *,
+        question: str,
+        team_id: str,
+        user_id: str | None = None,
+        limit: int = 5,
+        context_tokens: int = 1800,
+    ) -> AnswerResult:
         ranked, context_text, _ = self.knowledge.retrieve(
             query=question, tenant_id=team_id, limit=limit, context_tokens=context_tokens
         )
@@ -68,7 +76,11 @@ class GroundedAnswerService:
             },
         ]
         completion = self.gateway.complete(
-            team_id=team_id, model=self.model, messages=messages, max_tokens=700
+            team_id=team_id,
+            user_id=user_id,
+            model=self.model,
+            messages=messages,
+            max_tokens=700,
         )
         validation = validate_citations(completion.text, context)
         if not validation.cited_ids or not validation.is_valid:
