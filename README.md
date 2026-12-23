@@ -89,4 +89,13 @@ python -m evals.run_agent_routing
 python -m evals.run_security
 ```
 
-The current curated run measured routing accuracy `1.000` and direct-injection precision/recall/F1 `1.000`. These are results for these small, authored cases only. The direct detector catches explicit override and prompt-exfiltration phrases; it is not a general prompt-injection classifier. Retrieved documents remain untrusted evidence: the context and system messages state that explicitly, and tests confirm injected document text is not treated as a tool request. External-model faithfulness, answer relevance, and broader adversarial testing remain Phase 4 work.
+The current curated run measured routing accuracy `1.000` and direct-injection precision/recall/F1 `1.000`. These are results for these small, authored cases only. The direct detector catches explicit override and prompt-exfiltration phrases; it is not a general prompt-injection classifier. Retrieved documents remain untrusted evidence: the context and system messages state that explicitly, and tests confirm injected document text is not treated as a tool request.
+
+For answer quality, `evals.run_answer_quality` evaluates faithfulness and answer relevance with an LLM judge routed through the configured gateway. It runs each golden question through the answer path, then makes a separate judge call. Run a small smoke check before the full 50-case set:
+
+```powershell
+python -m evals.run_answer_quality --limit 3
+python -m evals.run_answer_quality
+```
+
+Each case makes two model requests, so the full evaluation makes 100 requests. The judge returns 0–1 scores and short rationales; hallucination rate is the fraction of answers with faithfulness below 0.5. Judge scores depend on the selected model and are diagnostic until repeated against a fixed model and reviewed by humans. Demo extractive mode cannot serve as an LLM judge. The evaluator’s parsing and aggregation are covered by deterministic tests; run the model-backed evaluation with the gateway/model configuration used for deployment.
