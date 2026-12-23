@@ -1,0 +1,25 @@
+{
+  "retrieval": {
+    "cases": 50,
+    "configuration": "Qdrant embedded, all-MiniLM-L6-v2, fusion",
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0
+  },
+  "routing": {
+    "cases": 30,
+    "accuracy": 1.0
+  },
+  "direct_injection": {
+    "cases": 20,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "answer_quality": {
+    "status": "not_run",
+    "faithfulness": null,
+    "answer_relevance": null
+  },
+  "note": "Small curated golden sets. Values are dataset-specific and are not general quality or security guarantees."
+}

@@ -99,6 +99,18 @@ docker compose up -d prometheus grafana jaeger
 
 Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` in `.env` before starting the API and gateway. Jaeger is available at `http://127.0.0.1:16686`. Traces cover API requests, retrieval, answer generation, agent invocation, and gateway requests; trace attributes omit prompts and tenant/user IDs. Jaeger’s local all-in-one storage is in memory, so traces clear on restart. The tracing SDK is optional and the application remains usable when it is not installed or configured.
 
+## Web console
+
+Install and run the React console after the API is running:
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+Open `http://127.0.0.1:5173`. The console includes grounded and agent chat, locally saved conversation history, source and character-range inspection, document uploads, approval decisions, evaluation summaries, and links to Grafana and Jaeger. Set `VITE_API_BASE_URL` to point it at an API on a different host. The API allows the local Vite origins by default; configure `FRONTEND_ORIGINS` as a comma-separated allowlist for other origins.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:

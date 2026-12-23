@@ -166,3 +166,25 @@ def test_tracing_is_optional_when_no_otlp_endpoint_is_configured(monkeypatch) ->
     assert telemetry.enabled is False
     with telemetry.span("test.span") as span:
         assert span is None
+
+
+def test_evaluation_summary_endpoint_serves_curated_metrics() -> None:
+    client = TestClient(create_app(KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex()), CitingGateway()))
+    response = client.get("/evaluation-summary")
+    assert response.status_code == 200
+    assert response.json()["retrieval"]["cases"] == 50
+    assert response.json()["answer_quality"]["status"] == "not_run"
+
+
+def test_frontend_origin_can_call_the_api_with_cors() -> None:
+    client = TestClient(create_app(KnowledgeService(HashingEmbeddings(), InMemoryVectorIndex()), CitingGateway()))
+    response = client.options(
+        "/ask",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"

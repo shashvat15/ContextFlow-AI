@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
 import os
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.core import create_knowledge_service
@@ -68,6 +71,20 @@ def create_app(
         application.state.telemetry.shutdown()
 
     application = FastAPI(title="ContextFlow AI", version="0.1.0", lifespan=lifespan)
+    origins = [
+        value.strip()
+        for value in os.getenv(
+            "FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",")
+        if value.strip()
+    ]
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "x-contextflow-user-id"],
+    )
     application.state.http_metrics = HttpMetrics()
     application.state.telemetry = configure_tracing(os.getenv("OTEL_SERVICE_NAME", "contextflow-api"))
 
@@ -132,6 +149,11 @@ def create_app(
             application.state.http_metrics.render(),
             media_type="text/plain; version=0.0.4; charset=utf-8",
         )
+
+    @application.get("/evaluation-summary")
+    def evaluation_summary() -> dict:
+        report_path = Path(__file__).resolve().parents[1] / "data" / "evals" / "dashboard_summary.json"
+        return json.loads(report_path.read_text(encoding="utf-8"))
 
     @application.post("/documents")
     def ingest(request: IngestRequest) -> dict:
