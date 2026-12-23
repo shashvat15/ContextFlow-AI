@@ -128,6 +128,10 @@ The compose build was added after the local Python and frontend suites. This wor
 
 See the [five-minute demo walkthrough](docs/demo-script.md) for a local run and an interview-oriented explanation of the main system boundaries.
 
+## Continuous integration
+
+GitHub Actions runs Ruff and the Python integration/unit suite on Python 3.11 and 3.12, then installs the locked frontend dependencies and runs the TypeScript production build on Node 22 for pushes and pull requests.
+
 ## Agent routing and security evaluation
 
 The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:
