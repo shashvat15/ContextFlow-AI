@@ -1,0 +1,14 @@
+{
+  "backend": "memory",
+  "embedding_backend": "hashing",
+  "reranker": "fusion",
+  "cases": 50,
+  "dataset_sha256": "1047a1b25375777a177f4875d4237c9fbcd5ad7caf5a68ab99454c7812395210",
+  "minimum_metrics": {
+    "recall_at_1": 0.84,
+    "recall_at_3": 1.0,
+    "context_precision_at_3": 0.3333333333333333,
+    "context_recall_at_3": 1.0,
+    "mrr": 0.92
+  }
+}

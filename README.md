@@ -24,10 +24,16 @@ Open `http://127.0.0.1:8000/docs`. `POST /documents` accepts document ID, tenant
 
 ## Retrieval evaluation
 
-The versioned golden set has 30 questions across six short documents. Run the in-memory wiring baseline with:
+The versioned golden set has 50 questions across six short documents. Run the in-memory wiring baseline with:
 
 ```powershell
 python -m evals.run_retrieval --backend memory
+```
+
+The in-memory hashing configuration is guarded by a minimum-metric regression baseline:
+
+```powershell
+python -m evals.run_retrieval --backend memory --baseline data/evals/baselines/retrieval_memory_hashing_fusion.json
 ```
 
 Run the same set through embedded Qdrant:
@@ -36,15 +42,15 @@ Run the same set through embedded Qdrant:
 python -m evals.run_retrieval --backend qdrant --embedding-backend hashing
 ```
 
-A measured local run returned:
+A measured local run on the 50-case set returned:
 
 | Backend | Embedder | Reranker | Cases | Recall@1 | Recall@3 | MRR |
 |---|---|---|---:|---:|---:|---:|
-| Qdrant embedded | Hashing (wiring baseline) | Fusion | 30 | 0.833 | 1.000 | 0.917 |
-| Qdrant embedded | all-MiniLM-L6-v2 | Fusion | 30 | 1.000 | 1.000 | 1.000 |
-| Qdrant embedded | all-MiniLM-L6-v2 | ms-marco-MiniLM-L6-v2 | 30 | 0.967 | 0.967 | 0.967 |
+| Qdrant embedded | Hashing (wiring baseline) | Fusion | 50 | 0.840 | 1.000 | 0.920 |
+| Qdrant embedded | all-MiniLM-L6-v2 | Fusion | 50 | 1.000 | 1.000 | 1.000 |
+| Qdrant embedded | all-MiniLM-L6-v2 | ms-marco-MiniLM-L6-v2 | 50 | 0.980 | 0.980 | 0.980 |
 
-These results describe only this small, straightforward dataset. They are not a general quality claim. On this set, the cross-encoder dropped case `k04` (secure key storage) from top 1 to outside top 5, so fusion remains the default. This is why the reranker stays configurable and is measured before adoption. For a semantic embedding plus cross-encoder run, install `pip install -e ".[qdrant,embeddings,agents,gateway,dev]"`, then run `python -m evals.run_retrieval --backend qdrant --embedding-backend sentence-transformer --reranker cross-encoder`. This downloads both model weights.
+For the in-memory hashing baseline, document-level context precision@3 is `0.333` and context recall@3 is `1.000`. Each query has one labeled relevant document; precision is the fraction of unique top-three documents matching that label, and recall is whether that labeled document appears in the top three. These results describe only this small, straightforward dataset. They are not a general quality claim. On this set, the cross-encoder dropped case `k04` (secure key storage) from top 1 to outside top 5, so fusion remains the default. This is why the reranker stays configurable and is measured before adoption. The model weights were already cached for these runs; a first semantic embedding or cross-encoder run downloads them.
 
 ## Tests
 
@@ -52,7 +58,7 @@ These results describe only this small, straightforward dataset. They are not a 
 python -m pytest -q
 ```
 
-The suite includes embedded Qdrant restart coverage, tenant-safe replacement, retrieval evaluation, and persistent agent thread tests for ownership, calculator safety, approval interrupts, and resume.
+The suite includes embedded Qdrant restart coverage, tenant-safe replacement, 50-case retrieval regression, 30-case agent routing evaluation, 20-case direct-injection checks, persistent agent thread tests, and injected-document prompt-boundary checks.
 
 See [architecture decisions](docs/architecture.md) for design trade-offs.
 
@@ -73,3 +79,14 @@ python -m uvicorn app.gateway.server:app --port 8001 --env-file .env
 ```
 
 Point ContextFlow at it with `GATEWAY_URL=http://127.0.0.1:8001`. The gateway exposes `/v1/chat/completions`, `/routing`, and `/metrics`. Redis enforces atomic token buckets for both team and user across gateway processes. SQLite persists individual spend records and atomically checks team and user caps. Circuit state and in-memory latency/provider metrics are process-local, so each worker reports its own circuit and metrics snapshot. The included local Redis service has persistent storage enabled.
+
+## Agent routing and security evaluation
+
+The 30-case routing set measures retrieval/tool/escalation selection. A separate 20-case direct-injection set measures the narrow rule-based detector. Run both with:
+
+```powershell
+python -m evals.run_agent_routing
+python -m evals.run_security
+```
+
+The current curated run measured routing accuracy `1.000` and direct-injection precision/recall/F1 `1.000`. These are results for these small, authored cases only. The direct detector catches explicit override and prompt-exfiltration phrases; it is not a general prompt-injection classifier. Retrieved documents remain untrusted evidence: the context and system messages state that explicitly, and tests confirm injected document text is not treated as a tool request. External-model faithfulness, answer relevance, and broader adversarial testing remain Phase 4 work.

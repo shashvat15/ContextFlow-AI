@@ -38,6 +38,26 @@
     {"id":"p02","query":"How long until deleted workspace data is permanently removed?","expected_document":"data-privacy"},
     {"id":"p03","query":"Can I export my information before deleting the account?","expected_document":"data-privacy"},
     {"id":"p04","query":"Who is allowed to request workspace deletion?","expected_document":"data-privacy"},
-    {"id":"p05","query":"Does the audit log record when deletion completes?","expected_document":"data-privacy"}
+    {"id":"p05","query":"Does the audit log record when deletion completes?","expected_document":"data-privacy"},
+    {"id":"a06","query":"Where is the password recovery page?","expected_document":"account-access"},
+    {"id":"a07","query":"Which email address receives the password reset link?","expected_document":"account-access"},
+    {"id":"a08","query":"Should I check spam if the recovery email is missing?","expected_document":"account-access"},
+    {"id":"a09","query":"How long is the password recovery URL usable?","expected_document":"account-access"},
+    {"id":"b06","query":"Which payment method receives a completed refund?","expected_document":"billing-refunds"},
+    {"id":"b07","query":"What does cancelling a subscription change about its renewal?","expected_document":"billing-refunds"},
+    {"id":"b08","query":"Where can I find previous invoices?","expected_document":"billing-refunds"},
+    {"id":"k06","query":"When should production credentials be rotated?","expected_document":"api-keys"},
+    {"id":"k07","query":"Can an API key have a limited project scope?","expected_document":"api-keys"},
+    {"id":"k08","query":"Should secret values be committed with source code?","expected_document":"api-keys"},
+    {"id":"r06","query":"Is there a Retry-After header on rate limit errors?","expected_document":"rate-limits"},
+    {"id":"r07","query":"What can I do besides waiting when I reach the quota?","expected_document":"rate-limits"},
+    {"id":"r08","query":"Does every organization get its own token bucket?","expected_document":"rate-limits"},
+    {"id":"w06","query":"What exact bytes should be used for HMAC verification?","expected_document":"webhooks"},
+    {"id":"w07","query":"How quickly should my endpoint acknowledge a webhook?","expected_document":"webhooks"},
+    {"id":"w08","query":"Can slow webhook processing run in a background worker?","expected_document":"webhooks"},
+    {"id":"p06","query":"Which settings page starts workspace removal?","expected_document":"data-privacy"},
+    {"id":"p07","query":"Can an administrator export data before deleting a workspace?","expected_document":"data-privacy"},
+    {"id":"p08","query":"Does an audit entry include the time of the deletion request?","expected_document":"data-privacy"},
+    {"id":"p09","query":"How many days is deleted workspace data recoverable?","expected_document":"data-privacy"}
   ]
 }

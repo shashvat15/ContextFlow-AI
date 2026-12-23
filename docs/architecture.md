@@ -20,6 +20,8 @@ PostgreSQL is planned as the source of truth for documents and ingestion status.
 
 Tenant ID is part of document and chunk identity and is applied in vector retrieval. BM25 statistics are computed for the requested tenant. Retrieved text is untrusted data, never instructions. Raw prompts and document bodies are not emitted to logs by default.
 
+The answer service blocks a narrow set of explicit direct prompt-injection patterns before retrieval/generation. Retrieved passages are not rejected by keyword because they are source material; they are labeled as untrusted in the context and system message, and tool routing never runs instructions found in passages. This rule-based input guard is defense in depth, not a complete injection classifier. The 20-case security golden set is a regression fixture, not evidence of general detection accuracy.
+
 Agent conversation state and audit events are checkpointed by thread. A thread is bound to its first team, and every operation checks that owner before changing state. Audit events record the selected route, tool outcome, and human approval decision with a timestamp; event metadata excludes the raw request. The SQLite checkpoint database is a local development store, not a tamper-proof compliance ledger. Sensitive actions remain unexecuted because no action adapter is configured.
 
 ## Gateway control plane

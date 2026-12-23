@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from app.gateway import GatewayClient
 from app.retrieval import KnowledgeService, validate_citations
 from app.retrieval.context import ContextBundle
+from app.security import reject_direct_injection
 
 
 class UngroundedAnswer(RuntimeError):
@@ -51,6 +52,7 @@ class GroundedAnswerService:
         limit: int = 5,
         context_tokens: int = 1800,
     ) -> AnswerResult:
+        reject_direct_injection(question)
         ranked, context_text, _ = self.knowledge.retrieve(
             query=question, tenant_id=team_id, limit=limit, context_tokens=context_tokens
         )
